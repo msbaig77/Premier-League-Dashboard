@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Power BI Build Mockup — Premier League Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #1a1a2e; --panel: #16162b; --panel2: #1f1f38; --border: #2e2e4d;
+    --text: #fff; --muted: #9a9ab5; --accent: #00ff87; --accent2: #04f5ff;
+    --pl: #38003c; --danger: #e90052; --anno: #f2c94c;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:#0e0e1a; color:var(--text); font-family:"Segoe UI",sans-serif; padding:32px 0 64px; }
+  .intro { max-width:1320px; margin:0 auto 28px; padding:0 20px; }
+  .intro h1 { font-size:24px; font-weight:600; }
+  .intro h1 span { color:var(--accent); }
+  .intro p { color:var(--muted); font-size:13px; margin-top:8px; max-width:900px; line-height:1.5; }
+  .intro .key { display:inline-flex; align-items:center; gap:6px; margin-top:10px; font-size:12px; color:var(--anno); }
+  .key .chip-demo { background:var(--anno); color:#000; font-size:10px; padding:2px 7px; border-radius:3px; font-weight:600; }
+
+  .page-wrap { max-width:1320px; margin:0 auto 48px; padding:0 20px; }
+  .page-title { font-size:15px; font-weight:600; margin-bottom:10px; color:var(--accent2); }
+  .page-title small { color:var(--muted); font-weight:400; margin-left:10px; }
+
+  /* Power BI report canvas */
+  .pbi { background:var(--bg); border:1px solid var(--border); border-radius:8px; overflow:hidden;
+         box-shadow:0 8px 32px rgba(0,0,0,0.45); }
+  .pbi-top { background:#111122; padding:8px 16px; font-size:11px; color:var(--muted);
+             display:flex; justify-content:space-between; border-bottom:1px solid var(--border); }
+  .canvas { position:relative; width:100%; aspect-ratio:16/9; padding:14px; display:grid; gap:12px; }
+  .pbi-tabs { background:#111122; border-top:1px solid var(--border); display:flex; font-size:11px; }
+  .pbi-tabs div { padding:7px 18px; color:var(--muted); border-right:1px solid var(--border); }
+  .pbi-tabs div.on { color:var(--text); background:var(--bg); border-top:2px solid var(--accent); }
+
+  /* visuals */
+  .vis { background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:12px;
+         position:relative; display:flex; flex-direction:column; min-height:0; min-width:0; }
+  .vis h3 { font-size:11px; font-weight:600; color:var(--text); margin-bottom:8px; letter-spacing:.3px; }
+  .anno { display:none; }
+  .fill { flex:1; position:relative; min-height:0; }
+
+  /* slicer */
+  .slicer { display:flex; flex-direction:column; gap:5px; }
+  .slicer .opt { font-size:11px; color:var(--muted); padding:5px 9px; border:1px solid var(--border); border-radius:4px; }
+  .slicer .opt.sel { color:#000; background:var(--accent); border-color:var(--accent); font-weight:600; }
+
+  /* KPI cards */
+  .kpi-val { font-size:22px; font-weight:600; color:var(--accent); }
+  .kpi-sub { font-size:10px; color:var(--muted); margin-top:2px; }
+
+  /* table */
+  table { width:100%; border-collapse:collapse; font-size:10.5px; }
+  th,td { padding:4px 6px; text-align:right; }
+  th:nth-child(2),td:nth-child(2){ text-align:left; }
+  th { color:var(--muted); font-size:9px; text-transform:uppercase; letter-spacing:.6px;
+       border-bottom:1px solid var(--border); position:sticky; top:0; background:var(--panel); }
+  tbody tr { border-bottom:1px solid rgba(46,46,77,.4); }
+  td.pts { color:var(--accent); font-weight:700; }
+  .zl { border-left:2px solid transparent; }
+  .zl.ucl { border-left-color:var(--accent2); } .zl.uel { border-left-color:var(--anno); } .zl.rel { border-left-color:var(--danger); }
+  .sw { width:8px; height:8px; border-radius:2px; display:inline-block; margin-right:6px; }
+  .scrolly { overflow-y:auto; flex:1; }
+
+  .badges { display:flex; gap:5px; margin-top:4px; }
+  .bdg { width:26px;height:26px;border-radius:5px;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:11px; }
+  .bdg.W{background:rgba(0,255,135,.18);color:var(--accent);border:1px solid var(--accent);}
+  .bdg.D{background:rgba(154,154,181,.15);color:var(--muted);border:1px solid var(--muted);}
+  .bdg.L{background:rgba(233,0,82,.15);color:var(--danger);border:1px solid var(--danger);}
+
+  /* layouts per page */
+  .layout1 { grid-template-columns:170px 1fr 1fr 1fr 1fr; grid-template-rows:110px 1fr;
+             grid-template-areas:"sl k1 k2 k3 k4" "sl tbl tbl tbl tbl"; }
+  .a-sl{grid-area:sl} .a-k1{grid-area:k1} .a-k2{grid-area:k2} .a-k3{grid-area:k3} .a-k4{grid-area:k4} .a-tbl{grid-area:tbl}
+
+  .layout2 { grid-template-columns:170px repeat(3,1fr); grid-template-rows:96px 1fr 1fr;
+             grid-template-areas:"sl2 kA kB kC" "sl2 cum cum rad" "sl2 gpm ha frm"; }
+  .a-sl2{grid-area:sl2}.a-kA{grid-area:kA}.a-kB{grid-area:kB}.a-kC{grid-area:kC}
+  .a-cum{grid-area:cum}.a-rad{grid-area:rad}.a-gpm{grid-area:gpm}.a-ha{grid-area:ha}.a-frm{grid-area:frm}
+
+  .layout3 { grid-template-columns:170px 1fr 1fr; grid-template-rows:1fr;
+             grid-template-areas:"sl3 sc race"; }
+  .a-sl3{grid-area:sl3}.a-sc{grid-area:sc}.a-race{grid-area:race}
+</style>
+</head>
+<body>
+
+<div class="intro">
+  <h1>Power BI Build Mockup <span>— Premier League Dashboard</span></h1>
+  <p>Final-result template for the Power BI report. Each page below is a 16:9 report canvas rendered
+     with the real dataset (2024-25 shown). Theme: <b>theme.json</b> &middot; Font: Segoe UI &middot;
+     Measures: <b>DAX_Measures.txt</b>.</p>
+</div>
+
+<!-- ==================== PAGE 1 ==================== -->
+<div class="page-wrap">
+  <div class="page-title">PAGE 1 — League Table (Overview) <small>landing page, default view</small></div>
+  <div class="pbi">
+    <div class="pbi-top"><span>Premier League Statistics Dashboard.pbix — Power BI Desktop</span><span>1280 × 720</span></div>
+    <div class="canvas layout1">
+      <div class="vis a-sl">
+        <span class="anno">SLICER — Seasons[Season]</span>
+        <h3>SEASON</h3>
+        <div class="slicer" id="slicer1"></div>
+      </div>
+      <div class="vis a-k1"><span class="anno">CARD — Champions</span><h3>CHAMPIONS</h3><div class="kpi-val" id="k1"></div><div class="kpi-sub" id="k1s"></div></div>
+      <div class="vis a-k2"><span class="anno">CARD — Top Scorer Team</span><h3>TOP SCORING TEAM</h3><div class="kpi-val" id="k2"></div><div class="kpi-sub" id="k2s"></div></div>
+      <div class="vis a-k3"><span class="anno">CARD — Best Defence Team</span><h3>BEST DEFENCE</h3><div class="kpi-val" id="k3"></div><div class="kpi-sub" id="k3s"></div></div>
+      <div class="vis a-k4"><span class="anno">CARD — Current Matchweek</span><h3>MATCHWEEKS PLAYED</h3><div class="kpi-val" id="k4"></div><div class="kpi-sub">full season</div></div>
+      <div class="vis a-tbl">
+        <span class="anno">TABLE — League Position, Team, Matches Played, Wins…Total Points · sort: League Position asc</span>
+        <h3>LEAGUE TABLE</h3>
+        <div class="scrolly"><table id="tbl1"><thead>
+          <tr><th>#</th><th>Team</th><th>MP</th><th>W</th><th>D</th><th>L</th><th>GF</th><th>GA</th><th>GD</th><th>Pts</th></tr>
+        </thead><tbody></tbody></table></div>
+      </div>
+    </div>
+    <div class="pbi-tabs"><div class="on">League Table</div><div>Team Deep Dive</div><div>League-Wide Trends</div></div>
+  </div>
+</div>
+
+<!-- ==================== PAGE 2 ==================== -->
+<div class="page-wrap">
+  <div class="page-title">PAGE 2 — Team Deep Dive <small>drill-through target from Page 1 (right-click team row → Drill through)</small></div>
+  <div class="pbi">
+    <div class="pbi-top"><span>Premier League Statistics Dashboard.pbix — Power BI Desktop</span><span>1280 × 720</span></div>
+    <div class="canvas layout2">
+      <div class="vis a-sl2">
+        <span class="anno">SLICERS — Team (single-select) + Season</span>
+        <h3>TEAM</h3>
+        <div class="slicer" id="slicer2"></div>
+        <h3 style="margin-top:12px">SEASON</h3>
+        <div class="slicer" id="slicer2b"></div>
+      </div>
+      <div class="vis a-kA"><span class="anno">CARD — League Position</span><h3>POSITION</h3><div class="kpi-val" id="kA"></div><div class="kpi-sub" id="kAs"></div></div>
+      <div class="vis a-kB"><span class="anno">CARD — Total Points</span><h3>POINTS</h3><div class="kpi-val" id="kB"></div><div class="kpi-sub" id="kBs"></div></div>
+      <div class="vis a-kC"><span class="anno">CARD — Win %</span><h3>WIN RATE</h3><div class="kpi-val" id="kC"></div><div class="kpi-sub" id="kCs"></div></div>
+      <div class="vis a-cum">
+        <span class="anno">LINE — X: Matchweek · Y: Cumulative Points + Cumulative Points (Prior Season)</span>
+        <h3>CUMULATIVE POINTS — VS PRIOR SEASON</h3>
+        <div class="fill"><canvas id="cumM"></canvas></div>
+      </div>
+      <div class="vis a-rad">
+        <span class="anno">RADAR (AppSource) — 6 scaled measures</span>
+        <h3>TEAM PROFILE</h3>
+        <div class="fill"><canvas id="radM"></canvas></div>
+      </div>
+      <div class="vis a-gpm">
+        <span class="anno">STACKED BAR — X: Matchweek · Y: Goals For / Goals Against</span>
+        <h3>GOALS PER MATCHWEEK</h3>
+        <div class="fill"><canvas id="gpmM"></canvas></div>
+      </div>
+      <div class="vis a-ha">
+        <span class="anno">CLUSTERED BAR — axis: Result · legend: IsHome</span>
+        <h3>HOME VS AWAY</h3>
+        <div class="fill"><canvas id="haM"></canvas></div>
+      </div>
+      <div class="vis a-frm">
+        <span class="anno">CARD — Form (Last 5) measure</span>
+        <h3>FORM — LAST 5</h3>
+        <div class="badges" id="frmM"></div>
+        <div class="kpi-sub" style="margin-top:8px">most recent first</div>
+      </div>
+    </div>
+    <div class="pbi-tabs"><div>League Table</div><div class="on">Team Deep Dive</div><div>League-Wide Trends</div></div>
+  </div>
+</div>
+
+<!-- ==================== PAGE 3 ==================== -->
+<div class="page-wrap">
+  <div class="page-title">PAGE 3 — League-Wide Trends <small>comparative view, all teams</small></div>
+  <div class="pbi">
+    <div class="pbi-top"><span>Premier League Statistics Dashboard.pbix — Power BI Desktop</span><span>1280 × 720</span></div>
+    <div class="canvas layout3">
+      <div class="vis a-sl3">
+        <span class="anno">SLICERS — Season + Top N (disconnected table)</span>
+        <h3>SEASON</h3>
+        <div class="slicer" id="slicer3"></div>
+        <h3 style="margin-top:12px">TOP N</h3>
+        <div class="slicer">
+          <div class="opt">Top 4</div><div class="opt sel">Top 6</div><div class="opt">Top 10</div><div class="opt">All 20</div>
+        </div>
+      </div>
+      <div class="vis a-sc">
+        <span class="anno">SCATTER — X: Goals For · Y: Goals Against · size: Total Points · legend: Team</span>
+        <h3>ATTACK VS DEFENCE</h3>
+        <div class="fill"><canvas id="scM"></canvas></div>
+      </div>
+      <div class="vis a-race">
+        <span class="anno">LINE — X: Matchweek · Y: Cumulative Points · legend: Team · filter: Top N Flag = 1</span>
+        <h3>POINTS PROGRESSION — TOP 6</h3>
+        <div class="fill"><canvas id="raceM"></canvas></div>
+      </div>
+    </div>
+    <div class="pbi-tabs"><div>League Table</div><div>Team Deep Dive</div><div class="on">League-Wide Trends</div></div>
+  </div>
+</div>
+
+<script>
+const DATA = /*__DATA__*/null;
+const SEASON = "2024-25";
+const TEAM = "Liverpool";
+const d = DATA.data[SEASON];
+
+Chart.defaults.color = "#9a9ab5";
+Chart.defaults.borderColor = "rgba(46,46,77,.6)";
+Chart.defaults.font.family = '"Segoe UI",sans-serif';
+Chart.defaults.font.size = 10;
+Chart.defaults.plugins.legend.labels.boxWidth = 8;
+Chart.defaults.plugins.legend.labels.usePointStyle = true;
+
+function colourOf(team) {
+  const c = DATA.colours[team]; if (!c) return "#963cff";
+  const dark = ["#000000","#241F20","#231F20","#130C0E","#132257"];
+  return dark.includes(c.primary) ? (c.secondary === "#FFFFFF" ? "#8888aa" : c.secondary) : c.primary;
+}
+
+/* slicers */
+function slicer(el, items, sel) {
+  el.innerHTML = items.map(i => `<div class="opt ${i===sel?"sel":""}">${i}</div>`).join("");
+}
+slicer(document.getElementById("slicer1"), DATA.seasons, SEASON);
+slicer(document.getElementById("slicer2"), ["Arsenal","Liverpool","Manchester City","…"], TEAM);
+slicer(document.getElementById("slicer2b"), DATA.seasons, SEASON);
+slicer(document.getElementById("slicer3"), DATA.seasons, SEASON);
+
+/* page 1 */
+const st = d.standings, k = d.kpi;
+document.getElementById("k1").textContent = st[0].Team;
+document.getElementById("k1s").textContent = st[0].Pts + " points";
+document.getElementById("k2").textContent = k.topScorer;
+document.getElementById("k2s").textContent = k.topScorerGF + " goals";
+document.getElementById("k3").textContent = k.bestDefence;
+document.getElementById("k3s").textContent = k.bestDefenceGA + " conceded";
+document.getElementById("k4").textContent = k.matchweek;
+
+const tb = document.querySelector("#tbl1 tbody");
+st.forEach(r => {
+  const z = r.Pos<=4?"ucl":(r.Pos<=6?"uel":(r.Pos>=18?"rel":""));
+  tb.insertAdjacentHTML("beforeend", `<tr class="zl ${z}">
+    <td>${r.Pos}</td><td><span class="sw" style="background:${DATA.colours[r.Team]?.primary||"#963cff"}"></span>${r.Team}</td>
+    <td>${r.MP}</td><td>${r.W}</td><td>${r.D}</td><td>${r.L}</td>
+    <td>${r.GF}</td><td>${r.GA}</td><td>${r.GD>0?"+":""}${r.GD}</td><td class="pts">${r.Pts}</td></tr>`);
+});
+
+/* page 2 */
+const row = st.find(r => r.Team === TEAM);
+document.getElementById("kA").textContent = "#" + row.Pos;
+document.getElementById("kAs").textContent = SEASON;
+document.getElementById("kB").textContent = row.Pts;
+document.getElementById("kBs").textContent = `${row.W}W ${row.D}D ${row.L}L`;
+document.getElementById("kC").textContent = (row.W/row.MP*100).toFixed(1) + "%";
+document.getElementById("kCs").textContent = row.MP + " played";
+
+const prior = DATA.seasons[DATA.seasons.indexOf(SEASON)-1];
+new Chart(document.getElementById("cumM"), { type:"line",
+  data:{ labels:Array.from({length:38},(_,i)=>i+1), datasets:[
+    { label:`${TEAM} ${SEASON}`, data:d.cumulative[TEAM], borderColor:colourOf(TEAM), tension:.25, pointRadius:0, borderWidth:2 },
+    { label:`${TEAM} ${prior}`, data:DATA.data[prior].cumulative[TEAM], borderColor:"rgba(154,154,181,.7)", borderDash:[5,4], tension:.25, pointRadius:0, borderWidth:1.5 }]},
+  options:{ maintainAspectRatio:false, scales:{ y:{ beginAtZero:true } } } });
+
+const METRICS = ["Attack","Defence","Home Form","Away Form","Clean Sheets","Win Rate"];
+new Chart(document.getElementById("radM"), { type:"radar",
+  data:{ labels:METRICS, datasets:[
+    { label:TEAM, data:METRICS.map(m=>d.radar[TEAM][m]), borderColor:colourOf(TEAM), backgroundColor:colourOf(TEAM)+"33", borderWidth:2, pointRadius:2 },
+    { label:"League avg", data:METRICS.map(m=>d.radarAvg[m]), borderColor:"rgba(154,154,181,.7)", backgroundColor:"rgba(154,154,181,.08)", borderDash:[4,3], borderWidth:1.5, pointRadius:1 }]},
+  options:{ maintainAspectRatio:false, scales:{ r:{ min:0, max:100, ticks:{display:false},
+    grid:{color:"rgba(46,46,77,.8)"}, angleLines:{color:"rgba(46,46,77,.8)"}, pointLabels:{font:{size:9}} } } } });
+
+const g = d.goalsPerMW[TEAM];
+new Chart(document.getElementById("gpmM"), { type:"bar",
+  data:{ labels:g.gf.map((_,i)=>i+1), datasets:[
+    { label:"GF", data:g.gf, backgroundColor:"rgba(0,255,135,.7)" },
+    { label:"GA", data:g.ga.map(v=>-v), backgroundColor:"rgba(233,0,82,.7)" }]},
+  options:{ maintainAspectRatio:false, scales:{ x:{stacked:true, ticks:{maxTicksLimit:10}}, y:{stacked:true, ticks:{callback:v=>Math.abs(v)}} } } });
+
+const ha = d.homeAway[TEAM];
+new Chart(document.getElementById("haM"), { type:"bar",
+  data:{ labels:["W","D","L"], datasets:[
+    { label:"Home", data:ha.home, backgroundColor:colourOf(TEAM) },
+    { label:"Away", data:ha.away, backgroundColor:"rgba(154,154,181,.6)" }]},
+  options:{ maintainAspectRatio:false, scales:{ y:{ beginAtZero:true } } } });
+
+document.getElementById("frmM").innerHTML =
+  (d.form[TEAM]||"").split("").map(r=>`<span class="bdg ${r}">${r}</span>`).join("");
+
+/* page 3 */
+new Chart(document.getElementById("scM"), { type:"bubble",
+  data:{ datasets:d.scatter.map(r=>({ label:r.Team, data:[{x:r.GF,y:r.GA,r:3+r.Pts/8}],
+    backgroundColor:colourOf(r.Team)+"CC", borderColor:colourOf(r.Team) })) },
+  options:{ maintainAspectRatio:false, plugins:{ legend:{display:false} },
+    scales:{ x:{title:{display:true,text:"Goals For"}}, y:{title:{display:true,text:"Goals Against"}} } } });
+
+const top6 = st.slice(0,6).map(r=>r.Team);
+new Chart(document.getElementById("raceM"), { type:"line",
+  data:{ labels:Array.from({length:38},(_,i)=>i+1),
+    datasets:top6.map(t=>({ label:t, data:d.cumulative[t], borderColor:colourOf(t), tension:.25, pointRadius:0, borderWidth:1.8 })) },
+  options:{ maintainAspectRatio:false, plugins:{ legend:{position:"bottom"} },
+    scales:{ y:{ beginAtZero:true } } } });
+</script>
+</body>
+</html>

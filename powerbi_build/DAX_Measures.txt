@@ -1,0 +1,134 @@
+========================================================================
+DAX MEASURES — Premier League Dashboard
+Create a dedicated "_Measures" table (Modeling > New Table > = ROW("x",0))
+to hold all of these, keeps them out of TeamMatches for a tidy field list.
+========================================================================
+
+--------------------------------------------------------------------
+1. CORE MEASURES (used across all pages)
+--------------------------------------------------------------------
+
+Total Points = SUM(TeamMatches[Points])
+
+Goals For = SUM(TeamMatches[GoalsFor])
+
+Goals Against = SUM(TeamMatches[GoalsAgainst])
+
+Goal Difference = [Goals For] - [Goals Against]
+
+Wins = CALCULATE(COUNTROWS(TeamMatches), TeamMatches[Result] = "W")
+
+Draws = CALCULATE(COUNTROWS(TeamMatches), TeamMatches[Result] = "D")
+
+Losses = CALCULATE(COUNTROWS(TeamMatches), TeamMatches[Result] = "L")
+
+Matches Played = COUNTROWS(TeamMatches)
+
+Win % = DIVIDE([Wins], [Matches Played], 0)
+
+League Position =
+RANKX(
+    ALLSELECTED(TeamMatches[Team]),
+    CALCULATE([Total Points], ALLSELECTED(TeamMatches)),
+    ,
+    DESC,
+    DENSE
+)
+-- Uses ALLSELECTED (not ALL) so Position still recalculates correctly
+-- inside a single-season slicer context on Page 1, instead of pooling
+-- points across all 3 seasons together.
+
+Form (Last 5) =
+VAR RecentMatches =
+    TOPN(
+        5,
+        FILTER(
+            ALLSELECTED(TeamMatches),
+            TeamMatches[Team] = SELECTEDVALUE(TeamMatches[Team]) &&
+            TeamMatches[Season] = SELECTEDVALUE(TeamMatches[Season])
+        ),
+        TeamMatches[MatchDate], DESC
+    )
+RETURN
+    CONCATENATEX(RecentMatches, TeamMatches[Result], "", TeamMatches[MatchDate], DESC)
+-- Requires a Team AND Season to be selected (single-select slicers on
+-- Page 2) or it will concatenate across seasons/teams nonsensically.
+
+--------------------------------------------------------------------
+2. MULTI-SEASON COMPARISON MEASURES (Page 2 — Team Deep Dive)
+--------------------------------------------------------------------
+-- Requires the "Seasons" lookup table (Season, SeasonOrder) related to
+-- TeamMatches[Season]. See PowerQuery_M.txt.
+
+Prior Season =
+VAR CurrentOrder = SELECTEDVALUE(Seasons[SeasonOrder])
+RETURN
+    CALCULATE(
+        SELECTEDVALUE(Seasons[Season]),
+        ALL(Seasons),
+        Seasons[SeasonOrder] = CurrentOrder - 1
+    )
+
+Cumulative Points =
+CALCULATE(
+    [Total Points],
+    FILTER(
+        ALLSELECTED(TeamMatches[Matchweek]),
+        TeamMatches[Matchweek] <= MAX(TeamMatches[Matchweek])
+    )
+)
+-- Running total for the currently-selected season/team. Use on the
+-- Page 2 line chart's X-axis = Matchweek.
+
+Cumulative Points (Prior Season) =
+VAR PriorSeasonName = [Prior Season]
+RETURN
+    IF(
+        NOT ISBLANK(PriorSeasonName),
+        CALCULATE(
+            [Cumulative Points],
+            ALL(Seasons),
+            TeamMatches[Season] = PriorSeasonName
+        )
+    )
+-- Plot alongside [Cumulative Points] on the same line chart (two
+-- measures, shared Matchweek axis) for the "this season vs last
+-- season" comparison. Returns BLANK for 2022-23 (no prior season
+-- in the model) — expected, the line simply won't render for that case.
+
+--------------------------------------------------------------------
+3. PAGE 3 — LEAGUE-WIDE TRENDS
+--------------------------------------------------------------------
+
+Top N Flag =
+VAR SelectedN = SELECTEDVALUE('Top N'[Top N Value], 6)
+VAR TeamRank =
+    RANKX(
+        ALLSELECTED(TeamMatches[Team]),
+        CALCULATE([Total Points], ALLSELECTED(TeamMatches)),
+        , DESC, DENSE
+    )
+RETURN
+    IF(TeamRank <= SelectedN, 1, 0)
+-- Build a "Top N" disconnected slicer table (Enter Data: Top N Value =
+-- 4, 6, 8, 10, 20) then use this measure as a visual-level filter
+-- (Top N Flag = 1) on the Page 3 points-progression multi-line chart
+-- to avoid a 20-team spaghetti chart by default.
+
+--------------------------------------------------------------------
+4. KPI CARDS (Page 1 header)
+--------------------------------------------------------------------
+
+Current Matchweek = CALCULATE(MAX(TeamMatches[Matchweek]), ALLSELECTED(TeamMatches))
+
+Top Scorer Team =
+CALCULATE(
+    SELECTEDVALUE(TeamMatches[Team]),
+    TOPN(1, ALLSELECTED(TeamMatches[Team]), CALCULATE([Goals For], ALLSELECTED(TeamMatches)), DESC)
+)
+
+Best Defence Team =
+CALCULATE(
+    SELECTEDVALUE(TeamMatches[Team]),
+    TOPN(1, ALLSELECTED(TeamMatches[Team]), CALCULATE([Goals Against], ALLSELECTED(TeamMatches)), ASC)
+)

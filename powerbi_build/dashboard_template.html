@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Premier League Statistics Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #1a1a2e;
+    --panel: #16162b;
+    --panel-2: #1f1f38;
+    --border: #2e2e4d;
+    --text: #ffffff;
+    --muted: #9a9ab5;
+    --accent: #00ff87;
+    --accent-2: #04f5ff;
+    --pl-purple: #38003c;
+    --danger: #e90052;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", -apple-system, sans-serif;
+    min-height: 100vh;
+  }
+  header {
+    background: linear-gradient(135deg, var(--pl-purple) 0%, #240028 100%);
+    padding: 22px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    border-bottom: 2px solid var(--accent);
+  }
+  header h1 { font-size: 22px; font-weight: 600; letter-spacing: 0.3px; }
+  header h1 span { color: var(--accent); }
+  header .sub { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  select {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 12px;
+    font-size: 13px;
+    font-family: inherit;
+    cursor: pointer;
+  }
+  select:focus { outline: 1px solid var(--accent); }
+  label { font-size: 12px; color: var(--muted); }
+
+  nav {
+    display: flex;
+    gap: 4px;
+    padding: 12px 32px 0;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+  }
+  nav button {
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 14px;
+    padding: 10px 18px;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+  }
+  nav button.active { color: var(--accent); border-bottom-color: var(--accent); }
+  nav button:hover { color: var(--text); }
+
+  main { padding: 24px 32px 48px; max-width: 1400px; margin: 0 auto; }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 20px; }
+  .kpi {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 18px;
+  }
+  .kpi .label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; }
+  .kpi .value { font-size: 24px; font-weight: 600; margin-top: 6px; color: var(--accent); }
+  .kpi .detail { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px;
+    margin-bottom: 20px;
+  }
+  .card h2 { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 14px; letter-spacing: 0.3px; }
+  .card h2 small { color: var(--muted); font-weight: 400; margin-left: 8px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 9px 10px; text-align: right; }
+  th:nth-child(2), td:nth-child(2) { text-align: left; }
+  th {
+    color: var(--muted);
+    font-weight: 500;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    border-bottom: 1px solid var(--border);
+  }
+  tbody tr { border-bottom: 1px solid rgba(46,46,77,0.5); }
+  tbody tr:hover { background: var(--panel-2); cursor: pointer; }
+  td.pos { font-weight: 600; }
+  .zone-ucl { border-left: 3px solid var(--accent-2); }
+  .zone-uel { border-left: 3px solid #f2c94c; }
+  .zone-rel { border-left: 3px solid var(--danger); }
+  .zone-mid { border-left: 3px solid transparent; }
+  .team-chip { display: inline-flex; align-items: center; gap: 8px; }
+  .swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+  td.pts { font-weight: 700; color: var(--accent); }
+  td.gd-pos { color: var(--accent); }
+  td.gd-neg { color: var(--danger); }
+
+  .form-badges { display: flex; gap: 6px; }
+  .badge {
+    width: 34px; height: 34px; border-radius: 6px;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 14px;
+  }
+  .badge.W { background: rgba(0,255,135,0.18); color: var(--accent); border: 1px solid var(--accent); }
+  .badge.D { background: rgba(154,154,181,0.15); color: var(--muted); border: 1px solid var(--muted); }
+  .badge.L { background: rgba(233,0,82,0.15); color: var(--danger); border: 1px solid var(--danger); }
+
+  .chart-box { position: relative; height: 340px; }
+  .chart-box.tall { height: 420px; }
+  .legend-note { font-size: 11px; color: var(--muted); margin-top: 8px; }
+  footer { text-align: center; color: var(--muted); font-size: 11px; padding: 18px; border-top: 1px solid var(--border); }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Premier League <span>Statistics Dashboard</span></h1>
+    <div class="sub">Match-level data &middot; 2022-23 to 2024-25 &middot; Source: football-data.co.uk</div>
+  </div>
+  <div class="controls">
+    <label for="seasonSel">Season</label>
+    <select id="seasonSel"></select>
+    <label for="teamSel" id="teamLabel" style="display:none">Team</label>
+    <select id="teamSel" style="display:none"></select>
+    <label for="topnSel" id="topnLabel" style="display:none">Top N</label>
+    <select id="topnSel" style="display:none">
+      <option value="4">Top 4</option>
+      <option value="6" selected>Top 6</option>
+      <option value="8">Top 8</option>
+      <option value="10">Top 10</option>
+      <option value="20">All 20</option>
+    </select>
+  </div>
+</header>
+
+<nav>
+  <button data-page="p1" class="active">League Table</button>
+  <button data-page="p2">Team Deep Dive</button>
+  <button data-page="p3">League-Wide Trends</button>
+</nav>
+
+<main>
+
+  <!-- PAGE 1 -->
+  <section class="page active" id="p1">
+    <div class="kpis" id="kpiRow"></div>
+    <div class="card">
+      <h2>League Table <small id="p1SeasonLabel"></small></h2>
+      <table id="leagueTable">
+        <thead>
+          <tr><th>#</th><th>Team</th><th>MP</th><th>W</th><th>D</th><th>L</th><th>GF</th><th>GA</th><th>GD</th><th>Pts</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+      <div class="legend-note">Row accents: cyan = Champions League places &middot; yellow = Europa places &middot; pink = relegation. Click a row to open the Team Deep Dive.</div>
+    </div>
+  </section>
+
+  <!-- PAGE 2 -->
+  <section class="page" id="p2">
+    <div class="kpis" id="teamKpis"></div>
+    <div class="card">
+      <h2>Cumulative Points by Matchweek <small>selected season vs prior season</small></h2>
+      <div class="chart-box"><canvas id="cumChart"></canvas></div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h2>Goals For vs Against per Matchweek</h2>
+        <div class="chart-box"><canvas id="goalsChart"></canvas></div>
+      </div>
+      <div class="card">
+        <h2>Team Profile <small>0–100 scaled vs league &middot; grey = league average</small></h2>
+        <div class="chart-box"><canvas id="radarChart"></canvas></div>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h2>Home vs Away Record</h2>
+        <div class="chart-box"><canvas id="haChart"></canvas></div>
+      </div>
+      <div class="card">
+        <h2>Form — Last 5 <small>most recent first</small></h2>
+        <div class="form-badges" id="formBadges"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PAGE 3 -->
+  <section class="page" id="p3">
+    <div class="card">
+      <h2>Attack vs Defence <small>bubble size = points &middot; bottom-right quadrant is where you want to be</small></h2>
+      <div class="chart-box tall"><canvas id="scatterChart"></canvas></div>
+    </div>
+    <div class="card">
+      <h2>Points Progression <small id="topnNote">top 6 by final points</small></h2>
+      <div class="chart-box tall"><canvas id="raceChart"></canvas></div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  Personal portfolio project &middot; Data: football-data.co.uk (public match results) &middot; Built with Chart.js &middot; Companion Power BI version uses identical DAX-equivalent logic
+</footer>
+
+<script>
+const DATA = /*__DATA__*/null;
+
+const $ = (s) => document.querySelector(s);
+const seasonSel = $("#seasonSel"), teamSel = $("#teamSel"), topnSel = $("#topnSel");
+let charts = {};
+let currentPage = "p1";
+
+Chart.defaults.color = "#9a9ab5";
+Chart.defaults.borderColor = "rgba(46,46,77,0.6)";
+Chart.defaults.font.family = '"Segoe UI", sans-serif';
+
+function colour(team, fallback) {
+  const c = DATA.colours[team];
+  return c ? c.primary : (fallback || "#963cff");
+}
+// A few clubs' primary is near-black/white — poor on a dark bg; use secondary.
+function chartColour(team) {
+  const c = DATA.colours[team];
+  if (!c) return "#963cff";
+  const dark = ["#000000", "#241F20", "#231F20", "#130C0E", "#132257"];
+  return dark.includes(c.primary.toUpperCase()) || dark.includes(c.primary) ? (c.secondary === "#FFFFFF" ? "#8888aa" : c.secondary) : c.primary;
+}
+
+function season() { return seasonSel.value; }
+function sd() { return DATA.data[season()]; }
+
+function init() {
+  DATA.seasons.forEach(s => {
+    const o = document.createElement("option");
+    o.value = s; o.textContent = s;
+    seasonSel.appendChild(o);
+  });
+  seasonSel.value = DATA.seasons[DATA.seasons.length - 1];
+
+  document.querySelectorAll("nav button").forEach(b => {
+    b.addEventListener("click", () => switchPage(b.dataset.page));
+  });
+  seasonSel.addEventListener("change", () => { fillTeams(); render(); });
+  teamSel.addEventListener("change", render);
+  topnSel.addEventListener("change", render);
+
+  fillTeams();
+
+  // deep-link support: ?page=p2&team=Arsenal&season=2023-24 (used for screenshots)
+  const q = new URLSearchParams(location.search);
+  if (q.get("season") && DATA.seasons.includes(q.get("season"))) { seasonSel.value = q.get("season"); fillTeams(); }
+  if (q.get("team") && [...teamSel.options].some(o => o.value === q.get("team"))) teamSel.value = q.get("team");
+  if (["p1","p2","p3"].includes(q.get("page"))) switchPage(q.get("page"));
+  else render();
+}
+
+function fillTeams() {
+  const prev = teamSel.value;
+  teamSel.innerHTML = "";
+  sd().standings.forEach(r => {
+    const o = document.createElement("option");
+    o.value = r.Team; o.textContent = r.Team;
+    teamSel.appendChild(o);
+  });
+  if ([...teamSel.options].some(o => o.value === prev)) teamSel.value = prev;
+}
+
+function switchPage(page) {
+  currentPage = page;
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b.dataset.page === page));
+  document.querySelectorAll(".page").forEach(p => p.classList.toggle("active", p.id === page));
+  teamSel.style.display = $("#teamLabel").style.display = page === "p2" ? "" : "none";
+  topnSel.style.display = $("#topnLabel").style.display = page === "p3" ? "" : "none";
+  render();
+}
+
+function destroy(id) { if (charts[id]) { charts[id].destroy(); delete charts[id]; } }
+
+function render() {
+  if (currentPage === "p1") renderP1();
+  if (currentPage === "p2") renderP2();
+  if (currentPage === "p3") renderP3();
+}
+
+/* ---------- PAGE 1 ---------- */
+function renderP1() {
+  const d = sd(), k = d.kpi;
+  $("#p1SeasonLabel").textContent = season();
+  $("#kpiRow").innerHTML = `
+    <div class="kpi"><div class="label">Champions</div><div class="value">${d.standings[0].Team}</div><div class="detail">${d.standings[0].Pts} points</div></div>
+    <div class="kpi"><div class="label">Top Scoring Team</div><div class="value">${k.topScorer}</div><div class="detail">${k.topScorerGF} goals</div></div>
+    <div class="kpi"><div class="label">Best Defence</div><div class="value">${k.bestDefence}</div><div class="detail">${k.bestDefenceGA} conceded</div></div>
+    <div class="kpi"><div class="label">Total Goals</div><div class="value">${k.totalGoals}</div><div class="detail">380 matches</div></div>`;
+
+  const tbody = $("#leagueTable tbody");
+  tbody.innerHTML = "";
+  d.standings.forEach(r => {
+    const zone = r.Pos <= 4 ? "zone-ucl" : (r.Pos <= 6 ? "zone-uel" : (r.Pos >= 18 ? "zone-rel" : "zone-mid"));
+    const tr = document.createElement("tr");
+    tr.className = zone;
+    tr.innerHTML = `
+      <td class="pos">${r.Pos}</td>
+      <td><span class="team-chip"><span class="swatch" style="background:${colour(r.Team)}"></span>${r.Team}</span></td>
+      <td>${r.MP}</td><td>${r.W}</td><td>${r.D}</td><td>${r.L}</td>
+      <td>${r.GF}</td><td>${r.GA}</td>
+      <td class="${r.GD >= 0 ? "gd-pos" : "gd-neg"}">${r.GD > 0 ? "+" : ""}${r.GD}</td>
+      <td class="pts">${r.Pts}</td>`;
+    tr.addEventListener("click", () => { teamSel.value = r.Team; switchPage("p2"); });
+    tbody.appendChild(tr);
+  });
+}
+
+/* ---------- PAGE 2 ---------- */
+function renderP2() {
+  const team = teamSel.value || sd().standings[0].Team;
+  const d = sd();
+  const row = d.standings.find(r => r.Team === team);
+
+  $("#teamKpis").innerHTML = `
+    <div class="kpi"><div class="label">Position</div><div class="value">#${row.Pos}</div><div class="detail">${season()}</div></div>
+    <div class="kpi"><div class="label">Points</div><div class="value">${row.Pts}</div><div class="detail">${row.W}W ${row.D}D ${row.L}L</div></div>
+    <div class="kpi"><div class="label">Goals</div><div class="value">${row.GF} / ${row.GA}</div><div class="detail">for / against</div></div>
+    <div class="kpi"><div class="label">Win Rate</div><div class="value">${(row.W / row.MP * 100).toFixed(1)}%</div><div class="detail">${row.MP} played</div></div>`;
+
+  // Cumulative points: this season vs prior season
+  const idx = DATA.seasons.indexOf(season());
+  const prior = idx > 0 ? DATA.seasons[idx - 1] : null;
+  const cur = d.cumulative[team];
+  const prevData = prior && DATA.data[prior].cumulative[team] ? DATA.data[prior].cumulative[team] : null;
+  const maxLen = Math.max(cur.length, prevData ? prevData.length : 0);
+
+  destroy("cum");
+  charts.cum = new Chart($("#cumChart"), {
+    type: "line",
+    data: {
+      labels: Array.from({length: maxLen}, (_, i) => i + 1),
+      datasets: [
+        { label: `${team} ${season()}`, data: cur, borderColor: chartColour(team), backgroundColor: chartColour(team), tension: 0.25, pointRadius: 0, borderWidth: 2.5 },
+        ...(prevData ? [{ label: `${team} ${prior}`, data: prevData, borderColor: "rgba(154,154,181,0.7)", borderDash: [6, 4], tension: 0.25, pointRadius: 0, borderWidth: 2 }] : [])
+      ]
+    },
+    options: {
+      maintainAspectRatio: false,
+      interaction: { mode: "index", intersect: false },
+      scales: {
+        x: { title: { display: true, text: "Match number" } },
+        y: { title: { display: true, text: "Cumulative points" }, beginAtZero: true }
+      },
+      plugins: { legend: { labels: { usePointStyle: true } } }
+    }
+  });
+
+  // Goals per matchweek
+  const g = d.goalsPerMW[team];
+  destroy("goals");
+  charts.goals = new Chart($("#goalsChart"), {
+    type: "bar",
+    data: {
+      labels: g.gf.map((_, i) => i + 1),
+      datasets: [
+        { label: "Goals For", data: g.gf, backgroundColor: "rgba(0,255,135,0.7)" },
+        { label: "Goals Against", data: g.ga.map(v => -v), backgroundColor: "rgba(233,0,82,0.7)" }
+      ]
+    },
+    options: {
+      maintainAspectRatio: false,
+      scales: {
+        x: { stacked: true, title: { display: true, text: "Match number" } },
+        y: { stacked: true, ticks: { callback: v => Math.abs(v) } }
+      },
+      plugins: {
+        tooltip: { callbacks: { label: c => `${c.dataset.label}: ${Math.abs(c.raw)}` } },
+        legend: { labels: { usePointStyle: true } }
+      }
+    }
+  });
+
+  // Home/Away
+  const ha = d.homeAway[team];
+  destroy("ha");
+  charts.ha = new Chart($("#haChart"), {
+    type: "bar",
+    data: {
+      labels: ["Wins", "Draws", "Losses"],
+      datasets: [
+        { label: "Home", data: ha.home, backgroundColor: chartColour(team) },
+        { label: "Away", data: ha.away, backgroundColor: "rgba(154,154,181,0.6)" }
+      ]
+    },
+    options: {
+      maintainAspectRatio: false,
+      scales: { y: { beginAtZero: true, ticks: { stepSize: 2 } } },
+      plugins: { legend: { labels: { usePointStyle: true } } }
+    }
+  });
+
+  // Form badges
+  $("#formBadges").innerHTML = (d.form[team] || "").split("").map(r => `<span class="badge ${r}">${r}</span>`).join("");
+
+  // Radar profile: team vs league average
+  const metrics = ["Attack", "Defence", "Home Form", "Away Form", "Clean Sheets", "Win Rate"];
+  const raw = d.radarRaw[team];
+  const rawLabel = {
+    "Attack": v => `${v} goals scored`,
+    "Defence": v => `${v} goals conceded`,
+    "Home Form": v => `${v} home points`,
+    "Away Form": v => `${v} away points`,
+    "Clean Sheets": v => `${v} clean sheets`,
+    "Win Rate": v => `${(v * 100).toFixed(1)}% wins`,
+  };
+  destroy("radar");
+  charts.radar = new Chart($("#radarChart"), {
+    type: "radar",
+    data: {
+      labels: metrics,
+      datasets: [
+        {
+          label: team,
+          data: metrics.map(m => d.radar[team][m]),
+          borderColor: chartColour(team),
+          backgroundColor: chartColour(team) + "33",
+          pointBackgroundColor: chartColour(team),
+          borderWidth: 2.5,
+          pointRadius: 3
+        },
+        {
+          label: "League average",
+          data: metrics.map(m => d.radarAvg[m]),
+          borderColor: "rgba(154,154,181,0.7)",
+          backgroundColor: "rgba(154,154,181,0.08)",
+          pointBackgroundColor: "rgba(154,154,181,0.7)",
+          borderDash: [5, 4],
+          borderWidth: 1.5,
+          pointRadius: 2
+        }
+      ]
+    },
+    options: {
+      maintainAspectRatio: false,
+      scales: {
+        r: {
+          min: 0, max: 100,
+          ticks: { display: false, stepSize: 25 },
+          grid: { color: "rgba(46,46,77,0.8)" },
+          angleLines: { color: "rgba(46,46,77,0.8)" },
+          pointLabels: { color: "#9a9ab5", font: { size: 11 } }
+        }
+      },
+      plugins: {
+        legend: { labels: { usePointStyle: true } },
+        tooltip: { callbacks: { label: c => {
+          if (c.datasetIndex === 0) {
+            const m = metrics[c.dataIndex];
+            return `${team}: ${c.raw} / 100 (${rawLabel[m](raw[m])})`;
+          }
+          return `League average: ${c.raw} / 100`;
+        } } }
+      }
+    }
+  });
+}
+
+/* ---------- PAGE 3 ---------- */
+function renderP3() {
+  const d = sd();
+  const n = parseInt(topnSel.value, 10);
+  $("#topnNote").textContent = n === 20 ? "all 20 teams" : `top ${n} by final points`;
+
+  destroy("scatter");
+  charts.scatter = new Chart($("#scatterChart"), {
+    type: "bubble",
+    data: {
+      datasets: d.scatter.map(r => ({
+        label: r.Team,
+        data: [{ x: r.GF, y: r.GA, r: 4 + r.Pts / 6 }],
+        backgroundColor: chartColour(r.Team) + "CC",
+        borderColor: chartColour(r.Team)
+      }))
+    },
+    options: {
+      maintainAspectRatio: false,
+      scales: {
+        x: { title: { display: true, text: "Goals For" } },
+        y: { title: { display: true, text: "Goals Against" }, reverse: false }
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: c => {
+          const t = d.scatter.find(r => r.Team === c.dataset.label);
+          return `${t.Team}: ${t.GF} scored, ${t.GA} conceded, ${t.Pts} pts`;
+        } } }
+      }
+    }
+  });
+
+  const top = d.standings.slice(0, n).map(r => r.Team);
+  destroy("race");
+  charts.race = new Chart($("#raceChart"), {
+    type: "line",
+    data: {
+      labels: Array.from({length: 38}, (_, i) => i + 1),
+      datasets: top.map(team => ({
+        label: team,
+        data: d.cumulative[team],
+        borderColor: chartColour(team),
+        tension: 0.25, pointRadius: 0, borderWidth: 2
+      }))
+    },
+    options: {
+      maintainAspectRatio: false,
+      interaction: { mode: "nearest", intersect: false },
+      scales: {
+        x: { title: { display: true, text: "Match number" } },
+        y: { title: { display: true, text: "Cumulative points" }, beginAtZero: true }
+      },
+      plugins: { legend: { position: "bottom", labels: { usePointStyle: true, boxWidth: 8 } } }
+    }
+  });
+}
+
+init();
+</script>
+</body>
+</html>

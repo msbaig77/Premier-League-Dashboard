@@ -1,0 +1,18 @@
+{
+  "name": "Premier League Dashboard",
+  "dataColors": [
+    "#38003C", "#00FF87", "#04F5FF", "#E90052",
+    "#FFFFFF", "#963CFF", "#F2C94C", "#2D9CDB"
+  ],
+  "background": "#1A1A2E",
+  "foreground": "#FFFFFF",
+  "tableAccent": "#00FF87",
+  "visualStyles": {
+    "*": {
+      "*": {
+        "background": [{ "color": { "solid": { "color": "#16162B" } } }],
+        "border": [{ "show": false }]
+      }
+    }
+  }
+}

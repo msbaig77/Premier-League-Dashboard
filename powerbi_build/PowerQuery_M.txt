@@ -1,0 +1,102 @@
+========================================================================
+POWER QUERY M CODE — Premier League Dashboard (2022-23 / 2023-24 / 2024-25)
+========================================================================
+Import order: Matches.csv, TeamColours.csv, then create Seasons + TeamMatches.
+Get Data > Text/CSV for the two files. Power BI will auto-generate a base
+query for each ("Matches", "TeamColours") — leave those as-is (just confirm
+first row is used as headers), then add the queries below via
+Home > Advanced Editor (New Blank Query each time).
+
+------------------------------------------------------------------------
+QUERY: Seasons  (small manual dimension table — Home > Enter Data, or paste as blank query)
+------------------------------------------------------------------------
+let
+    Source = #table(
+        {"Season", "SeasonOrder"},
+        {
+            {"2022-23", 1},
+            {"2023-24", 2},
+            {"2024-25", 3}
+        }
+    )
+in
+    Source
+
+------------------------------------------------------------------------
+QUERY: TeamMatches  (core fact table — one row per team per match)
+Paste into a New Blank Query > Advanced Editor. References the "Matches"
+query, so build this AFTER Matches has loaded.
+------------------------------------------------------------------------
+let
+    Source = Matches,
+    ChangedTypes = Table.TransformColumnTypes(Source, {
+        {"Season", type text},
+        {"MatchDate", type date},
+        {"Matchweek", Int64.Type},
+        {"HomeTeam", type text},
+        {"AwayTeam", type text},
+        {"HomeGoals", Int64.Type},
+        {"AwayGoals", Int64.Type}
+    }),
+
+    // --- Home rows ---
+    HomeRows = Table.SelectColumns(ChangedTypes,
+        {"Season", "MatchDate", "Matchweek", "HomeTeam", "AwayTeam", "HomeGoals", "AwayGoals"}),
+    HomeRenamed = Table.RenameColumns(HomeRows, {
+        {"HomeTeam", "Team"}, {"AwayTeam", "Opponent"},
+        {"HomeGoals", "GoalsFor"}, {"AwayGoals", "GoalsAgainst"}
+    }),
+    HomeFlagged = Table.AddColumn(HomeRenamed, "IsHome", each true, type logical),
+
+    // --- Away rows ---
+    AwayRows = Table.SelectColumns(ChangedTypes,
+        {"Season", "MatchDate", "Matchweek", "HomeTeam", "AwayTeam", "HomeGoals", "AwayGoals"}),
+    AwayRenamed = Table.RenameColumns(AwayRows, {
+        {"AwayTeam", "Team"}, {"HomeTeam", "Opponent"},
+        {"AwayGoals", "GoalsFor"}, {"HomeGoals", "GoalsAgainst"}
+    }),
+    AwayFlagged = Table.AddColumn(AwayRenamed, "IsHome", each false, type logical),
+
+    // --- Union ---
+    Unioned = Table.Combine({HomeFlagged, AwayFlagged}),
+
+    // --- Result column ---
+    WithResult = Table.AddColumn(Unioned, "Result", each
+        if [GoalsFor] > [GoalsAgainst] then "W"
+        else if [GoalsFor] < [GoalsAgainst] then "L"
+        else "D",
+        type text),
+
+    // --- Points column ---
+    WithPoints = Table.AddColumn(WithResult, "Points", each
+        if [Result] = "W" then 3
+        else if [Result] = "D" then 1
+        else 0,
+        Int64.Type),
+
+    Reordered = Table.ReorderColumns(WithPoints,
+        {"Season", "Matchweek", "MatchDate", "Team", "Opponent", "IsHome",
+         "GoalsFor", "GoalsAgainst", "Result", "Points"})
+in
+    Reordered
+
+------------------------------------------------------------------------
+MODEL RELATIONSHIPS (set in Model view after all queries load)
+------------------------------------------------------------------------
+- TeamMatches[Season]  --many-to-one-->  Seasons[Season]
+- TeamMatches[Team]    --many-to-one-->  TeamColours[Team]
+
+Both single-direction (TeamMatches is always the "many" side). Do not
+create a relationship on TeamMatches[Team] = TeamMatches[Opponent] — that
+column stays unrelated, used only inside DAX filters (e.g. head-to-head).
+
+------------------------------------------------------------------------
+NOTE ON MATCHWEEK
+------------------------------------------------------------------------
+Matchweek is derived by chronological order (10 matches per round) during
+the Python data prep step, not pulled from an official fixture-list field
+in the source. For the vast majority of rounds this lines up with the real
+PL matchweek number, but rearranged/rescheduled fixtures (TV picks, cup
+clashes) can shift a handful of matches by one round versus the official
+schedule. Fine for trend visuals; don't present it as an authoritative
+fixture number if that matters for your use case.

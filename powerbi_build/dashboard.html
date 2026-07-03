@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Premier League Statistics Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #1a1a2e;
+    --panel: #16162b;
+    --panel-2: #1f1f38;
+    --border: #2e2e4d;
+    --text: #ffffff;
+    --muted: #9a9ab5;
+    --accent: #00ff87;
+    --accent-2: #04f5ff;
+    --pl-purple: #38003c;
+    --danger: #e90052;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", -apple-system, sans-serif;
+    min-height: 100vh;
+  }
+  header {
+    background: linear-gradient(135deg, var(--pl-purple) 0%, #240028 100%);
+    padding: 22px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    border-bottom: 2px solid var(--accent);
+  }
+  header h1 { font-size: 22px; font-weight: 600; letter-spacing: 0.3px; }
+  header h1 span { color: var(--accent); }
+  header .sub { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  select {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 12px;
+    font-size: 13px;
+    font-family: inherit;
+    cursor: pointer;
+  }
+  select:focus { outline: 1px solid var(--accent); }
+  label { font-size: 12px; color: var(--muted); }
+
+  nav {
+    display: flex;
+    gap: 4px;
+    padding: 12px 32px 0;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+  }
+  nav button {
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 14px;
+    padding: 10px 18px;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+  }
+  nav button.active { color: var(--accent); border-bottom-color: var(--accent); }
+  nav button:hover { color: var(--text); }
+
+  main { padding: 24px 32px 48px; max-width: 1400px; margin: 0 auto; }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 20px; }
+  .kpi {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 18px;
+  }
+  .kpi .label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; }
+  .kpi .value { font-size: 24px; font-weight: 600; margin-top: 6px; color: var(--accent); }
+  .kpi .detail { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px;
+    margin-bottom: 20px;
+  }
+  .card h2 { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 14px; letter-spacing: 0.3px; }
+  .card h2 small { color: var(--muted); font-weight: 400; margin-left: 8px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 9px 10px; text-align: right; }
+  th:nth-child(2), td:nth-child(2) { text-align: left; }
+  th {
+    color: var(--muted);
+    font-weight: 500;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    border-bottom: 1px solid var(--border);
+  }
+  tbody tr { border-bottom: 1px solid rgba(46,46,77,0.5); }
+  tbody tr:hover { background: var(--panel-2); cursor: pointer; }
+  td.pos { font-weight: 600; }
+  .zone-ucl { border-left: 3px solid var(--accent-2); }
+  .zone-uel { border-left: 3px solid #f2c94c; }
+  .zone-rel { border-left: 3px solid var(--danger); }
+  .zone-mid { border-left: 3px solid transparent; }
+  .team-chip { display: inline-flex; align-items: center; gap: 8px; }
+  .swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+  td.pts { font-weight: 700; color: var(--accent); }
+  td.gd-pos { color: var(--accent); }
+  td.gd-neg { color: var(--danger); }
+
+  .form-badges { display: flex; gap: 6px; }
+  .badge {
+    width: 34px; height: 34px; border-radius: 6px;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 14px;
+  }
+  .badge.W { background: rgba(0,255,135,0.18); color: var(--accent); border: 1px solid var(--accent); }
+  .badge.D { background: rgba(154,154,181,0.15); color: var(--muted); border: 1px solid var(--muted); }
+  .badge.L { background: rgba(233,0,82,0.15); color: var(--danger); border: 1px solid var(--danger); }
+
+  .chart-box { position: relative; height: 340px; }
+  .chart-box.tall { height: 420px; }
+  .legend-note { font-size: 11px; color: var(--muted); margin-top: 8px; }
+  footer { text-align: center; color: var(--muted); font-size: 11px; padding: 18px; border-top: 1px solid var(--border); }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Premier League <span>Statistics Dashboard</span></h1>
+    <div class="sub">Match-level data &middot; 2022-23 to 2024-25 &middot; Source: football-data.co.uk</div>
+  </div>
+  <div class="controls">
+    <label for="seasonSel">Season</label>
+    <select id="seasonSel"></select>
+    <label for="teamSel" id="teamLabel" style="display:none">Team</label>
+    <select id="teamSel" style="display:none"></select>
+    <label for="topnSel" id="topnLabel" style="display:none">Top N</label>
+    <select id="topnSel" style="display:none">
+      <option value="4">Top 4</option>
+      <option value="6" selected>Top 6</option>
+      <option value="8">Top 8</option>
+      <option value="10">Top 10</option>
+      <option value="20">All 20</option>
+    </select>
+  </div>
+</header>
+
+<nav>
+  <button data-page="p1" class="active">League Table</button>
+  <button data-page="p2">Team Deep Dive</button>
+  <button data-page="p3">League-Wide Trends</button>
+</nav>
+
+<main>
+
+  <!-- PAGE 1 -->
+  <section class="page active" id="p1">
+    <div class="kpis" id="kpiRow"></div>
+    <div class="card">
+      <h2>League Table <small id="p1SeasonLabel"></small></h2>
+      <table id="leagueTable">
+        <thead>
+          <tr><th>#</th><th>Team</th><th>MP</th><th>W</th><th>D</th><th>L</th><th>GF</th><th>GA</th><th>GD</th><th>Pts</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+      <div class="legend-note">Row accents: cyan = Champions League places &middot; yellow = Europa places &middot; pink = relegation. Click a row to open the Team Deep Dive.</div>
+    </div>
+  </section>
+
+  <!-- PAGE 2 -->
+  <section class="page" id="p2">
+    <div class="kpis" id="teamKpis"></div>
+    <div class="card">
+      <h2>Cumulative Points by Matchweek <small>selected season vs prior season</small></h2>
+      <div class="chart-box"><canvas id="cumChart"></canvas></div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h2>Goals For vs Against per Matchweek</h2>
+        <div class="chart-box"><canvas id="goalsChart"></canvas></div>
+      </div>
+      <div class="card">
+        <h2>Team Profile <small>0–100 scaled vs league &middot; grey = league average</small></h2>
+        <div class="chart-box"><canvas id="radarChart"></canvas></div>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h2>Home vs Away Record</h2>
+        <div class="chart-box"><canvas id="haChart"></canvas></div>
+      </div>
+      <div class="card">
+        <h2>Form — Last 5 <small>most recent first</small></h2>
+        <div class="form-badges" id="formBadges"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PAGE 3 -->
+  <section class="page" id="p3">
+    <div class="card">
+      <h2>Attack vs Defence <small>bubble size = points &middot; bottom-right quadrant is where you want to be</small></h2>
+      <div class="chart-box tall"><canvas id="scatterChart"></canvas></div>
+    </div>
+    <div class="card">
+      <h2>Points Progression <small id="topnNote">top 6 by final points</small></h2>
+      <div class="chart-box tall"><canvas id="raceChart"></canvas></div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  Personal portfolio project &middot; Data: football-data.co.uk (public match results) &middot; Built with Chart.js &middot; Companion Power BI version uses identical DAX-equivalent logic
+</footer>
+
+<script>
+const DATA = {"seasons": ["2022-23", "2023-24", "2024-25"], "colours": {"Arsenal": {"primary": "#EF0107", "secondary": "#023474"}, "Aston Villa": {"primary": "#670E36", "secondary": "#95BFE5"}, "Bournemouth": {"primary": "#DA291C", "secondary": "#000000"}, "Brentford": {"primary": "#E30613", "secondary": "#FBB800"}, "Brighton & Hove Albion": {"primary": "#0057B8", "secondary": "#FFCD00"}, "Burnley": {"primary": "#6C1D45", "secondary": "#99D6EA"}, "Chelsea": {"primary": "#034694", "secondary": "#DBA111"}, "Crystal Palace": {"primary": "#1B458F", "secondary": "#C4122E"}, "Everton": {"primary": "#003399", "secondary": "#FFFFFF"}, "Fulham": {"primary": "#000000", "secondary": "#CC0000"}, "Ipswich Town": {"primary": "#0044A9", "secondary": "#FFFFFF"}, "Leeds United": {"primary": "#FFCD00", "secondary": "#1D428A"}, "Leicester City": {"primary": "#003090", "secondary": "#FDBE11"}, "Liverpool": {"primary": "#C8102E", "secondary": "#00B2A9"}, "Luton Town": {"primary": "#F78F1E", "secondary": "#002D62"}, "Manchester City": {"primary": "#6CABDD", "secondary": "#1C2C5B"}, "Manchester United": {"primary": "#DA291C", "secondary": "#FBE122"}, "Newcastle United": {"primary": "#241F20", "secondary": "#FFFFFF"}, "Nottingham Forest": {"primary": "#DD0000", "secondary": "#FFFFFF"}, "Sheffield United": {"primary": "#EE2737", "secondary": "#000000"}, "Southampton": {"primary": "#D71920", "secondary": "#130C0E"}, "Tottenham Hotspur": {"primary": "#132257", "secondary": "#FFFFFF"}, "West Ham United": {"primary": "#7A263A", "secondary": "#1BB1E7"}, "Wolverhampton Wanderers": {"primary": "#FDB913", "secondary": "#231F20"}}, "data": {"2022-23": {"standings": [{"Pos": 1, "Team": "Manchester City", "MP": 38, "W": 28, "D": 5, "L": 5, "GF": 94, "GA": 33, "GD": 61, "Pts": 89}, {"Pos": 2, "Team": "Arsenal", "MP": 38, "W": 26, "D": 6, "L": 6, "GF": 88, "GA": 43, "GD": 45, "Pts": 84}, {"Pos": 3, "Team": "Manchester United", "MP": 38, "W": 23, "D": 6, "L": 9, "GF": 58, "GA": 43, "GD": 15, "Pts": 75}, {"Pos": 4, "Team": "Newcastle United", "MP": 38, "W": 19, "D": 14, "L": 5, "GF": 68, "GA": 33, "GD": 35, "Pts": 71}, {"Pos": 5, "Team": "Liverpool", "MP": 38, "W": 19, "D": 10, "L": 9, "GF": 75, "GA": 47, "GD": 28, "Pts": 67}, {"Pos": 6, "Team": "Brighton & Hove Albion", "MP": 38, "W": 18, "D": 8, "L": 12, "GF": 72, "GA": 53, "GD": 19, "Pts": 62}, {"Pos": 7, "Team": "Aston Villa", "MP": 38, "W": 18, "D": 7, "L": 13, "GF": 51, "GA": 46, "GD": 5, "Pts": 61}, {"Pos": 8, "Team": "Tottenham Hotspur", "MP": 38, "W": 18, "D": 6, "L": 14, "GF": 70, "GA": 63, "GD": 7, "Pts": 60}, {"Pos": 9, "Team": "Brentford", "MP": 38, "W": 15, "D": 14, "L": 9, "GF": 58, "GA": 46, "GD": 12, "Pts": 59}, {"Pos": 10, "Team": "Fulham", "MP": 38, "W": 15, "D": 7, "L": 16, "GF": 55, "GA": 53, "GD": 2, "Pts": 52}, {"Pos": 11, "Team": "Crystal Palace", "MP": 38, "W": 11, "D": 12, "L": 15, "GF": 40, "GA": 49, "GD": -9, "Pts": 45}, {"Pos": 12, "Team": "Chelsea", "MP": 38, "W": 11, "D": 11, "L": 16, "GF": 38, "GA": 47, "GD": -9, "Pts": 44}, {"Pos": 13, "Team": "Wolverhampton Wanderers", "MP": 38, "W": 11, "D": 8, "L": 19, "GF": 31, "GA": 58, "GD": -27, "Pts": 41}, {"Pos": 14, "Team": "West Ham United", "MP": 38, "W": 11, "D": 7, "L": 20, "GF": 42, "GA": 55, "GD": -13, "Pts": 40}, {"Pos": 15, "Team": "Bournemouth", "MP": 38, "W": 11, "D": 6, "L": 21, "GF": 37, "GA": 71, "GD": -34, "Pts": 39}, {"Pos": 16, "Team": "Nottingham Forest", "MP": 38, "W": 9, "D": 11, "L": 18, "GF": 38, "GA": 68, "GD": -30, "Pts": 38}, {"Pos": 17, "Team": "Everton", "MP": 38, "W": 8, "D": 12, "L": 18, "GF": 34, "GA": 57, "GD": -23, "Pts": 36}, {"Pos": 18, "Team": "Leicester City", "MP": 38, "W": 9, "D": 7, "L": 22, "GF": 51, "GA": 68, "GD": -17, "Pts": 34}, {"Pos": 19, "Team": "Leeds United", "MP": 38, "W": 7, "D": 10, "L": 21, "GF": 48, "GA": 78, "GD": -30, "Pts": 31}, {"Pos": 20, "Team": "Southampton", "MP": 38, "W": 6, "D": 7, "L": 25, "GF": 36, "GA": 73, "GD": -37, "Pts": 25}], "cumulative": {"Manchester City": [3, 6, 7, 10, 13, 14, 17, 20, 23, 23, 26, 29, 32, 32, 35, 36, 39, 39, 42, 45, 45, 48, 51, 52, 55, 58, 61, 64, 67, 70, 73, 76, 79, 82, 85, 88, 89, 89], "Arsenal": [3, 6, 9, 12, 15, 15, 18, 21, 24, 27, 28, 31, 34, 37, 40, 43, 44, 47, 50, 50, 51, 51, 54, 57, 60, 63, 66, 69, 72, 73, 74, 75, 75, 78, 81, 81, 81, 84], "Manchester United": [0, 0, 3, 6, 9, 12, 12, 15, 16, 19, 20, 23, 23, 26, 29, 32, 35, 38, 39, 39, 42, 43, 46, 49, 49, 50, 50, 53, 56, 59, 60, 63, 63, 63, 66, 69, 72, 75], "Newcastle United": [3, 4, 5, 6, 6, 7, 8, 11, 14, 15, 18, 21, 24, 27, 30, 33, 34, 35, 38, 39, 40, 41, 41, 41, 44, 47, 50, 53, 56, 56, 59, 62, 65, 65, 66, 69, 70, 71], "Liverpool": [1, 2, 2, 5, 8, 9, 10, 10, 13, 16, 16, 16, 19, 22, 25, 28, 28, 28, 29, 29, 32, 35, 36, 39, 42, 42, 42, 43, 44, 47, 50, 53, 56, 59, 62, 65, 66, 67], "Brighton & Hove Albion": [3, 4, 7, 10, 10, 13, 14, 14, 14, 15, 15, 18, 21, 21, 24, 24, 27, 30, 31, 34, 35, 35, 38, 39, 42, 43, 46, 46, 49, 49, 52, 55, 55, 58, 58, 61, 62, 62], "Aston Villa": [0, 3, 3, 3, 3, 4, 7, 8, 9, 9, 9, 12, 12, 15, 18, 18, 21, 22, 25, 28, 28, 28, 28, 31, 34, 35, 38, 41, 44, 47, 50, 51, 54, 54, 54, 57, 58, 61], "Tottenham Hotspur": [3, 4, 7, 10, 11, 14, 17, 17, 20, 23, 23, 23, 26, 26, 29, 30, 30, 33, 33, 33, 36, 39, 39, 42, 45, 45, 48, 49, 50, 53, 53, 53, 54, 54, 57, 57, 57, 60], "Brentford": [1, 4, 4, 5, 6, 9, 9, 10, 10, 13, 14, 14, 15, 16, 19, 20, 23, 26, 29, 30, 33, 34, 35, 38, 38, 41, 42, 43, 43, 43, 43, 44, 47, 50, 50, 53, 56, 59], "Fulham": [1, 2, 5, 5, 8, 8, 11, 11, 11, 12, 15, 18, 19, 19, 19, 22, 25, 28, 31, 31, 31, 32, 35, 38, 39, 39, 39, 39, 39, 42, 45, 45, 45, 45, 48, 51, 52, 52], "Crystal Palace": [0, 1, 4, 4, 5, 6, 6, 9, 10, 13, 13, 16, 19, 19, 19, 22, 22, 22, 23, 24, 24, 25, 26, 27, 27, 27, 27, 27, 30, 33, 36, 37, 37, 40, 40, 43, 44, 45], "Chelsea": [3, 4, 4, 7, 7, 10, 13, 16, 19, 20, 21, 21, 21, 21, 24, 25, 25, 25, 28, 29, 30, 31, 31, 31, 34, 37, 38, 38, 39, 39, 39, 39, 39, 42, 43, 43, 43, 44], "Wolverhampton Wanderers": [0, 1, 1, 2, 3, 6, 6, 6, 6, 9, 9, 9, 10, 10, 10, 13, 13, 14, 17, 17, 20, 23, 23, 24, 24, 27, 27, 27, 28, 31, 34, 34, 37, 37, 40, 40, 41, 41], "West Ham United": [0, 0, 0, 3, 4, 4, 4, 7, 10, 11, 11, 14, 14, 14, 14, 14, 14, 15, 15, 18, 19, 20, 20, 23, 23, 24, 27, 27, 30, 31, 34, 34, 34, 34, 37, 37, 40, 40], "Bournemouth": [3, 3, 3, 3, 4, 7, 8, 9, 12, 13, 13, 13, 13, 13, 16, 16, 16, 16, 16, 17, 17, 18, 21, 21, 21, 24, 24, 27, 27, 30, 33, 33, 36, 39, 39, 39, 39, 39], "Nottingham Forest": [0, 3, 4, 4, 4, 4, 4, 4, 5, 5, 6, 9, 9, 10, 13, 13, 14, 17, 20, 21, 24, 24, 25, 25, 26, 26, 26, 27, 27, 27, 27, 27, 30, 30, 33, 34, 37, 38], "Everton": [0, 0, 1, 2, 3, 4, 7, 10, 10, 10, 10, 13, 14, 14, 14, 14, 15, 15, 15, 15, 18, 18, 21, 21, 21, 22, 25, 26, 27, 27, 27, 28, 28, 29, 32, 32, 33, 36], "Leicester City": [1, 1, 1, 1, 1, 1, 1, 4, 4, 5, 8, 11, 11, 14, 17, 17, 17, 17, 17, 18, 21, 24, 24, 24, 24, 24, 25, 25, 25, 25, 25, 28, 29, 30, 30, 30, 31, 34], "Leeds United": [3, 4, 7, 7, 8, 8, 9, 9, 9, 9, 9, 12, 15, 15, 15, 16, 17, 17, 18, 18, 19, 19, 19, 22, 22, 23, 26, 26, 29, 29, 29, 29, 30, 30, 30, 31, 31, 31], "Southampton": [0, 1, 4, 4, 7, 7, 7, 7, 7, 8, 11, 12, 12, 12, 12, 12, 12, 12, 15, 15, 15, 15, 18, 18, 21, 22, 22, 23, 23, 23, 23, 24, 24, 24, 24, 24, 24, 25]}, "form": {"Manchester City": "LDWWW", "Arsenal": "WLLWW", "Manchester United": "WWWWL", "Newcastle United": "DDWDL", "Liverpool": "DDWWW", "Brighton & Hove Albion": "LDWLW", "Aston Villa": "WDWLL", "Tottenham Hotspur": "WLLWL", "Brentford": "WWWLW", "Fulham": "LDWWL", "Crystal Palace": "DDWLW", "Chelsea": "DLLDW", "Wolverhampton Wanderers": "LDLWL", "West Ham United": "LWLWL", "Bournemouth": "LLLLW", "Nottingham Forest": "DWDWL", "Everton": "WDLWD", "Leicester City": "WDLLD", "Leeds United": "LLDLL", "Southampton": "DLLLL"}, "homeAway": {"Manchester City": {"home": [17, 1, 1], "away": [11, 4, 4]}, "Arsenal": {"home": [14, 3, 2], "away": [12, 3, 4]}, "Manchester United": {"home": [15, 3, 1], "away": [8, 3, 8]}, "Newcastle United": {"home": [11, 6, 2], "away": [8, 8, 3]}, "Liverpool": {"home": [13, 5, 1], "away": [6, 5, 8]}, "Brighton & Hove Albion": {"home": [10, 4, 5], "away": [8, 4, 7]}, "Aston Villa": {"home": [12, 2, 5], "away": [6, 5, 8]}, "Tottenham Hotspur": {"home": [12, 1, 6], "away": [6, 5, 8]}, "Brentford": {"home": [10, 7, 2], "away": [5, 7, 7]}, "Fulham": {"home": [8, 5, 6], "away": [7, 2, 10]}, "Crystal Palace": {"home": [7, 7, 5], "away": [4, 5, 10]}, "Chelsea": {"home": [6, 7, 6], "away": [5, 4, 10]}, "Wolverhampton Wanderers": {"home": [9, 3, 7], "away": [2, 5, 12]}, "West Ham United": {"home": [8, 4, 7], "away": [3, 3, 13]}, "Bournemouth": {"home": [6, 4, 9], "away": [5, 2, 12]}, "Nottingham Forest": {"home": [8, 6, 5], "away": [1, 5, 13]}, "Everton": {"home": [6, 3, 10], "away": [2, 9, 8]}, "Leicester City": {"home": [5, 4, 10], "away": [4, 3, 12]}, "Leeds United": {"home": [5, 7, 7], "away": [2, 3, 14]}, "Southampton": {"home": [2, 5, 12], "away": [4, 2, 13]}}, "goalsPerMW": {"Manchester City": {"gf": [2, 4, 3, 4, 6, 1, 3, 6, 4, 0, 3, 1, 2, 1, 3, 1, 1, 1, 4, 3, 0, 3, 3, 1, 4, 2, 1, 4, 4, 3, 4, 2, 3, 2, 3, 1, 1, 0], "ga": [0, 0, 3, 2, 0, 1, 0, 3, 0, 1, 1, 0, 1, 2, 1, 1, 0, 2, 2, 0, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 0, 1, 0, 0, 1, 1]}, "Arsenal": {"gf": [2, 4, 3, 2, 2, 1, 3, 3, 3, 1, 1, 5, 1, 2, 3, 4, 0, 2, 3, 0, 1, 1, 4, 1, 4, 3, 3, 4, 4, 2, 2, 3, 1, 3, 2, 0, 0, 5], "ga": [0, 2, 0, 1, 1, 3, 0, 1, 2, 0, 1, 0, 0, 0, 1, 2, 0, 0, 2, 1, 1, 3, 2, 0, 0, 2, 0, 1, 1, 2, 2, 3, 4, 1, 0, 3, 1, 0]}, "Manchester United": {"gf": [1, 0, 2, 1, 1, 3, 3, 2, 0, 2, 1, 1, 1, 2, 3, 1, 3, 2, 1, 2, 2, 2, 2, 3, 0, 0, 0, 1, 2, 2, 2, 1, 0, 0, 2, 1, 4, 2], "ga": [2, 4, 1, 0, 0, 1, 6, 1, 0, 0, 1, 0, 3, 1, 0, 0, 0, 1, 1, 3, 1, 2, 0, 0, 7, 0, 2, 0, 0, 0, 2, 0, 1, 1, 0, 0, 1, 1]}, "Newcastle United": {"gf": [2, 0, 3, 1, 1, 0, 1, 4, 5, 0, 1, 2, 4, 4, 1, 3, 0, 0, 1, 0, 1, 1, 0, 0, 2, 2, 2, 5, 2, 0, 6, 4, 3, 0, 2, 4, 0, 1], "ga": [0, 0, 3, 1, 2, 0, 1, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 1, 1, 0, 1, 1, 3, 1, 1, 1, 2, 2, 1, 0, 1]}, "Liverpool": {"gf": [2, 1, 1, 9, 2, 0, 3, 2, 1, 1, 0, 1, 2, 3, 3, 2, 1, 0, 0, 0, 2, 2, 0, 2, 7, 0, 1, 0, 2, 6, 3, 2, 4, 1, 1, 3, 1, 4], "ga": [2, 1, 2, 0, 1, 0, 3, 3, 0, 0, 1, 2, 1, 1, 1, 1, 3, 3, 0, 3, 0, 0, 0, 0, 0, 1, 4, 0, 2, 1, 2, 1, 3, 0, 0, 0, 1, 4]}, "Brighton & Hove Albion": {"gf": [2, 0, 2, 1, 1, 5, 3, 0, 0, 0, 1, 4, 3, 1, 3, 2, 4, 3, 2, 1, 1, 0, 4, 2, 1, 3, 2, 1, 2, 1, 6, 1, 1, 3, 1, 3, 1, 1], "ga": [1, 0, 0, 0, 2, 2, 3, 1, 2, 0, 3, 1, 2, 2, 1, 4, 1, 0, 2, 0, 1, 1, 0, 2, 0, 3, 0, 2, 1, 3, 0, 0, 5, 0, 4, 1, 1, 2]}, "Aston Villa": {"gf": [0, 2, 1, 0, 1, 1, 1, 0, 1, 0, 0, 4, 0, 3, 2, 1, 2, 1, 2, 1, 2, 1, 2, 2, 1, 1, 3, 2, 2, 2, 3, 1, 1, 0, 0, 2, 1, 2], "ga": [2, 1, 3, 1, 2, 1, 0, 0, 1, 2, 3, 0, 4, 1, 1, 3, 0, 1, 1, 0, 4, 3, 4, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 1, 1, 1, 1, 1]}, "Tottenham Hotspur": {"gf": [4, 2, 1, 2, 1, 2, 6, 1, 1, 2, 0, 1, 3, 1, 4, 2, 0, 4, 0, 2, 1, 1, 1, 2, 2, 0, 3, 3, 1, 2, 2, 1, 2, 3, 1, 1, 1, 4], "ga": [1, 2, 0, 0, 1, 1, 2, 3, 0, 0, 2, 2, 2, 2, 3, 2, 2, 0, 2, 4, 0, 0, 4, 0, 0, 1, 1, 3, 1, 1, 3, 6, 2, 4, 0, 2, 3, 1]}, "Brentford": {"gf": [2, 4, 2, 1, 1, 5, 0, 0, 1, 2, 0, 0, 1, 2, 2, 2, 2, 3, 2, 0, 3, 1, 1, 3, 0, 2, 1, 3, 0, 1, 0, 1, 2, 2, 0, 2, 3, 1], "ga": [2, 0, 3, 1, 1, 2, 3, 0, 5, 0, 0, 4, 1, 2, 1, 2, 0, 1, 0, 0, 0, 1, 1, 2, 1, 0, 1, 3, 1, 2, 2, 1, 0, 1, 1, 0, 1, 0]}, "Fulham": {"gf": [2, 0, 3, 1, 2, 1, 3, 1, 1, 2, 3, 3, 0, 1, 1, 3, 2, 1, 2, 0, 0, 0, 2, 1, 1, 2, 0, 1, 0, 3, 2, 0, 1, 0, 5, 2, 2, 1], "ga": [2, 0, 2, 2, 1, 2, 2, 4, 3, 2, 0, 2, 0, 2, 2, 0, 1, 0, 1, 1, 1, 0, 0, 0, 1, 3, 3, 2, 1, 1, 1, 1, 2, 1, 3, 0, 2, 2]}, "Crystal Palace": {"gf": [0, 1, 3, 2, 1, 0, 1, 2, 0, 2, 0, 1, 2, 0, 0, 2, 0, 0, 1, 0, 1, 1, 1, 0, 0, 0, 0, 1, 2, 5, 2, 0, 0, 4, 0, 2, 2, 1], "ga": [2, 1, 1, 4, 1, 0, 2, 1, 0, 1, 3, 0, 1, 1, 3, 0, 4, 1, 1, 0, 2, 1, 1, 0, 1, 1, 1, 4, 1, 1, 0, 0, 2, 3, 1, 0, 2, 1]}, "Chelsea": {"gf": [1, 2, 0, 2, 1, 2, 2, 3, 2, 0, 1, 1, 0, 0, 2, 1, 0, 1, 1, 0, 0, 1, 0, 0, 1, 3, 2, 0, 0, 0, 1, 0, 1, 3, 2, 0, 1, 1], "ga": [0, 2, 3, 1, 2, 1, 1, 0, 0, 0, 1, 4, 1, 1, 0, 1, 1, 2, 0, 0, 0, 1, 1, 2, 0, 1, 2, 2, 0, 1, 2, 2, 3, 1, 2, 1, 4, 1]}, "Wolverhampton Wanderers": {"gf": [1, 0, 0, 1, 0, 1, 0, 0, 0, 1, 1, 0, 1, 2, 0, 2, 0, 1, 1, 0, 3, 2, 0, 1, 0, 1, 1, 2, 1, 1, 2, 1, 2, 0, 1, 0, 1, 0], "ga": [2, 0, 1, 1, 0, 0, 3, 2, 3, 0, 2, 4, 1, 3, 2, 1, 1, 1, 0, 3, 0, 1, 1, 1, 2, 0, 2, 4, 1, 0, 0, 2, 0, 6, 0, 2, 1, 5]}, "West Ham United": {"gf": [0, 0, 0, 1, 1, 1, 0, 2, 3, 1, 0, 2, 0, 1, 0, 1, 0, 2, 0, 2, 1, 1, 0, 4, 0, 1, 1, 1, 1, 2, 4, 1, 3, 0, 1, 0, 3, 1], "ga": [2, 1, 2, 0, 1, 2, 1, 0, 1, 1, 1, 0, 1, 2, 2, 3, 2, 2, 1, 0, 1, 1, 2, 0, 4, 1, 0, 5, 0, 2, 0, 2, 4, 3, 0, 2, 1, 2]}, "Bournemouth": {"gf": [2, 0, 0, 0, 0, 3, 1, 0, 2, 2, 0, 0, 2, 3, 3, 0, 0, 0, 0, 1, 0, 1, 1, 1, 2, 1, 0, 2, 0, 1, 3, 0, 1, 4, 1, 0, 0, 0], "ga": [0, 4, 3, 9, 0, 2, 1, 0, 1, 2, 1, 2, 3, 4, 0, 2, 2, 3, 2, 1, 1, 1, 0, 4, 3, 0, 3, 1, 2, 0, 2, 4, 0, 1, 3, 2, 1, 1]}, "Nottingham Forest": {"gf": [0, 1, 1, 0, 0, 2, 2, 0, 1, 0, 0, 1, 0, 2, 1, 0, 1, 1, 2, 1, 1, 0, 1, 0, 2, 1, 1, 1, 1, 0, 0, 2, 3, 1, 4, 2, 1, 1], "ga": [2, 0, 1, 2, 6, 3, 3, 4, 1, 1, 0, 0, 5, 2, 0, 3, 1, 0, 0, 1, 0, 2, 1, 4, 2, 3, 2, 1, 2, 2, 2, 3, 1, 2, 3, 2, 0, 1]}, "Everton": {"gf": [0, 1, 1, 1, 1, 0, 1, 2, 1, 0, 0, 3, 0, 0, 0, 1, 1, 1, 1, 0, 1, 0, 1, 0, 0, 2, 1, 2, 1, 0, 1, 0, 1, 2, 5, 0, 1, 1], "ga": [1, 2, 1, 1, 1, 0, 0, 1, 2, 2, 1, 0, 0, 2, 3, 2, 1, 4, 2, 2, 0, 2, 0, 2, 4, 2, 0, 2, 1, 2, 3, 0, 4, 2, 1, 3, 1, 0]}, "Leicester City": {"gf": [2, 2, 1, 1, 0, 2, 2, 4, 1, 0, 2, 4, 0, 2, 2, 0, 1, 0, 0, 2, 4, 4, 0, 0, 0, 1, 1, 1, 1, 0, 1, 2, 1, 2, 3, 0, 0, 2], "ga": [2, 4, 2, 2, 1, 5, 6, 0, 2, 0, 0, 0, 1, 0, 0, 3, 2, 1, 2, 2, 2, 1, 3, 1, 1, 3, 1, 2, 2, 1, 3, 1, 1, 2, 5, 3, 0, 1]}, "Leeds United": {"gf": [2, 2, 3, 0, 1, 2, 0, 1, 0, 0, 2, 2, 4, 3, 1, 0, 2, 1, 0, 0, 2, 0, 0, 1, 0, 2, 4, 1, 2, 1, 1, 1, 1, 1, 1, 2, 1, 1], "ga": [1, 2, 0, 1, 1, 5, 0, 2, 1, 2, 3, 1, 3, 4, 3, 0, 2, 2, 0, 1, 2, 2, 1, 0, 1, 2, 2, 4, 1, 5, 6, 2, 1, 4, 2, 2, 3, 4]}, "Southampton": {"gf": [1, 2, 2, 0, 2, 0, 0, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1, 0, 2, 0, 0, 1, 1, 0, 1, 0, 0, 3, 0, 1, 0, 3, 0, 1, 3, 0, 1, 4], "ga": [4, 2, 1, 1, 1, 1, 1, 2, 4, 1, 0, 1, 1, 4, 3, 3, 2, 1, 1, 1, 3, 2, 0, 1, 0, 0, 2, 3, 1, 4, 2, 3, 1, 3, 4, 2, 3, 4]}}, "scatter": [{"Team": "Manchester City", "GF": 94, "GA": 33, "Pts": 89}, {"Team": "Arsenal", "GF": 88, "GA": 43, "Pts": 84}, {"Team": "Manchester United", "GF": 58, "GA": 43, "Pts": 75}, {"Team": "Newcastle United", "GF": 68, "GA": 33, "Pts": 71}, {"Team": "Liverpool", "GF": 75, "GA": 47, "Pts": 67}, {"Team": "Brighton & Hove Albion", "GF": 72, "GA": 53, "Pts": 62}, {"Team": "Aston Villa", "GF": 51, "GA": 46, "Pts": 61}, {"Team": "Tottenham Hotspur", "GF": 70, "GA": 63, "Pts": 60}, {"Team": "Brentford", "GF": 58, "GA": 46, "Pts": 59}, {"Team": "Fulham", "GF": 55, "GA": 53, "Pts": 52}, {"Team": "Crystal Palace", "GF": 40, "GA": 49, "Pts": 45}, {"Team": "Chelsea", "GF": 38, "GA": 47, "Pts": 44}, {"Team": "Wolverhampton Wanderers", "GF": 31, "GA": 58, "Pts": 41}, {"Team": "West Ham United", "GF": 42, "GA": 55, "Pts": 40}, {"Team": "Bournemouth", "GF": 37, "GA": 71, "Pts": 39}, {"Team": "Nottingham Forest", "GF": 38, "GA": 68, "Pts": 38}, {"Team": "Everton", "GF": 34, "GA": 57, "Pts": 36}, {"Team": "Leicester City", "GF": 51, "GA": 68, "Pts": 34}, {"Team": "Leeds United", "GF": 48, "GA": 78, "Pts": 31}, {"Team": "Southampton", "GF": 36, "GA": 73, "Pts": 25}], "radar": {"Manchester City": {"Attack": 100.0, "Defence": 100.0, "Home Form": 100.0, "Away Form": 93.5, "Clean Sheets": 69.2, "Win Rate": 100.0}, "Arsenal": {"Attack": 90.5, "Defence": 77.8, "Home Form": 82.9, "Away Form": 100.0, "Clean Sheets": 76.9, "Win Rate": 90.9}, "Manchester United": {"Attack": 42.9, "Defence": 77.8, "Home Form": 90.2, "Away Form": 61.3, "Clean Sheets": 100.0, "Win Rate": 77.3}, "Newcastle United": {"Attack": 58.7, "Defence": 100.0, "Home Form": 68.3, "Away Form": 77.4, "Clean Sheets": 76.9, "Win Rate": 59.1}, "Liverpool": {"Attack": 69.8, "Defence": 68.9, "Home Form": 80.5, "Away Form": 48.4, "Clean Sheets": 76.9, "Win Rate": 59.1}, "Brighton & Hove Albion": {"Attack": 65.1, "Defence": 55.6, "Home Form": 56.1, "Away Form": 64.5, "Clean Sheets": 61.5, "Win Rate": 54.5}, "Aston Villa": {"Attack": 31.7, "Defence": 71.1, "Home Form": 65.9, "Away Form": 48.4, "Clean Sheets": 61.5, "Win Rate": 54.5}, "Tottenham Hotspur": {"Attack": 61.9, "Defence": 33.3, "Home Form": 63.4, "Away Form": 48.4, "Clean Sheets": 46.2, "Win Rate": 54.5}, "Brentford": {"Attack": 42.9, "Defence": 71.1, "Home Form": 63.4, "Away Form": 45.2, "Clean Sheets": 61.5, "Win Rate": 40.9}, "Fulham": {"Attack": 38.1, "Defence": 55.6, "Home Form": 43.9, "Away Form": 48.4, "Clean Sheets": 38.5, "Win Rate": 40.9}, "Crystal Palace": {"Attack": 14.3, "Defence": 64.4, "Home Form": 41.5, "Away Form": 29.0, "Clean Sheets": 38.5, "Win Rate": 22.7}, "Chelsea": {"Attack": 11.1, "Defence": 68.9, "Home Form": 34.1, "Away Form": 35.5, "Clean Sheets": 46.2, "Win Rate": 22.7}, "Wolverhampton Wanderers": {"Attack": 0.0, "Defence": 44.4, "Home Form": 46.3, "Away Form": 9.7, "Clean Sheets": 53.8, "Win Rate": 22.7}, "West Ham United": {"Attack": 17.5, "Defence": 51.1, "Home Form": 41.5, "Away Form": 12.9, "Clean Sheets": 38.5, "Win Rate": 22.7}, "Bournemouth": {"Attack": 9.5, "Defence": 15.6, "Home Form": 26.8, "Away Form": 29.0, "Clean Sheets": 30.8, "Win Rate": 22.7}, "Nottingham Forest": {"Attack": 11.1, "Defence": 22.2, "Home Form": 46.3, "Away Form": 0.0, "Clean Sheets": 30.8, "Win Rate": 13.6}, "Everton": {"Attack": 4.8, "Defence": 46.7, "Home Form": 24.4, "Away Form": 22.6, "Clean Sheets": 38.5, "Win Rate": 9.1}, "Leicester City": {"Attack": 31.7, "Defence": 22.2, "Home Form": 19.5, "Away Form": 22.6, "Clean Sheets": 23.1, "Win Rate": 13.6}, "Leeds United": {"Attack": 27.0, "Defence": 0.0, "Home Form": 26.8, "Away Form": 3.2, "Clean Sheets": 7.7, "Win Rate": 4.5}, "Southampton": {"Attack": 7.9, "Defence": 11.1, "Home Form": 0.0, "Away Form": 19.4, "Clean Sheets": 0.0, "Win Rate": 0.0}}, "radarAvg": {"Attack": 36.8, "Defence": 52.9, "Home Form": 51.1, "Away Form": 41.0, "Clean Sheets": 48.9, "Win Rate": 39.3}, "radarRaw": {"Manchester City": {"Attack": 94, "Defence": 33, "Home Form": 52, "Away Form": 37, "Clean Sheets": 13, "Win Rate": 0.7368421052631579}, "Arsenal": {"Attack": 88, "Defence": 43, "Home Form": 45, "Away Form": 39, "Clean Sheets": 14, "Win Rate": 0.6842105263157895}, "Manchester United": {"Attack": 58, "Defence": 43, "Home Form": 48, "Away Form": 27, "Clean Sheets": 17, "Win Rate": 0.6052631578947368}, "Newcastle United": {"Attack": 68, "Defence": 33, "Home Form": 39, "Away Form": 32, "Clean Sheets": 14, "Win Rate": 0.5}, "Liverpool": {"Attack": 75, "Defence": 47, "Home Form": 44, "Away Form": 23, "Clean Sheets": 14, "Win Rate": 0.5}, "Brighton & Hove Albion": {"Attack": 72, "Defence": 53, "Home Form": 34, "Away Form": 28, "Clean Sheets": 12, "Win Rate": 0.47368421052631576}, "Aston Villa": {"Attack": 51, "Defence": 46, "Home Form": 38, "Away Form": 23, "Clean Sheets": 12, "Win Rate": 0.47368421052631576}, "Tottenham Hotspur": {"Attack": 70, "Defence": 63, "Home Form": 37, "Away Form": 23, "Clean Sheets": 10, "Win Rate": 0.47368421052631576}, "Brentford": {"Attack": 58, "Defence": 46, "Home Form": 37, "Away Form": 22, "Clean Sheets": 12, "Win Rate": 0.39473684210526316}, "Fulham": {"Attack": 55, "Defence": 53, "Home Form": 29, "Away Form": 23, "Clean Sheets": 9, "Win Rate": 0.39473684210526316}, "Crystal Palace": {"Attack": 40, "Defence": 49, "Home Form": 28, "Away Form": 17, "Clean Sheets": 9, "Win Rate": 0.2894736842105263}, "Chelsea": {"Attack": 38, "Defence": 47, "Home Form": 25, "Away Form": 19, "Clean Sheets": 10, "Win Rate": 0.2894736842105263}, "Wolverhampton Wanderers": {"Attack": 31, "Defence": 58, "Home Form": 30, "Away Form": 11, "Clean Sheets": 11, "Win Rate": 0.2894736842105263}, "West Ham United": {"Attack": 42, "Defence": 55, "Home Form": 28, "Away Form": 12, "Clean Sheets": 9, "Win Rate": 0.2894736842105263}, "Bournemouth": {"Attack": 37, "Defence": 71, "Home Form": 22, "Away Form": 17, "Clean Sheets": 8, "Win Rate": 0.2894736842105263}, "Nottingham Forest": {"Attack": 38, "Defence": 68, "Home Form": 30, "Away Form": 8, "Clean Sheets": 8, "Win Rate": 0.23684210526315788}, "Everton": {"Attack": 34, "Defence": 57, "Home Form": 21, "Away Form": 15, "Clean Sheets": 9, "Win Rate": 0.21052631578947367}, "Leicester City": {"Attack": 51, "Defence": 68, "Home Form": 19, "Away Form": 15, "Clean Sheets": 7, "Win Rate": 0.23684210526315788}, "Leeds United": {"Attack": 48, "Defence": 78, "Home Form": 22, "Away Form": 9, "Clean Sheets": 5, "Win Rate": 0.18421052631578946}, "Southampton": {"Attack": 36, "Defence": 73, "Home Form": 11, "Away Form": 14, "Clean Sheets": 4, "Win Rate": 0.15789473684210525}}, "kpi": {"matchweek": 38, "topScorer": "Manchester City", "topScorerGF": 94, "bestDefence": "Manchester City", "bestDefenceGA": 33, "totalGoals": 1084}}, "2023-24": {"standings": [{"Pos": 1, "Team": "Manchester City", "MP": 38, "W": 28, "D": 7, "L": 3, "GF": 96, "GA": 34, "GD": 62, "Pts": 91}, {"Pos": 2, "Team": "Arsenal", "MP": 38, "W": 28, "D": 5, "L": 5, "GF": 91, "GA": 29, "GD": 62, "Pts": 89}, {"Pos": 3, "Team": "Liverpool", "MP": 38, "W": 24, "D": 10, "L": 4, "GF": 86, "GA": 41, "GD": 45, "Pts": 82}, {"Pos": 4, "Team": "Aston Villa", "MP": 38, "W": 20, "D": 8, "L": 10, "GF": 76, "GA": 61, "GD": 15, "Pts": 68}, {"Pos": 5, "Team": "Tottenham Hotspur", "MP": 38, "W": 20, "D": 6, "L": 12, "GF": 74, "GA": 61, "GD": 13, "Pts": 66}, {"Pos": 6, "Team": "Chelsea", "MP": 38, "W": 18, "D": 9, "L": 11, "GF": 77, "GA": 63, "GD": 14, "Pts": 63}, {"Pos": 7, "Team": "Newcastle United", "MP": 38, "W": 18, "D": 6, "L": 14, "GF": 85, "GA": 62, "GD": 23, "Pts": 60}, {"Pos": 8, "Team": "Manchester United", "MP": 38, "W": 18, "D": 6, "L": 14, "GF": 57, "GA": 58, "GD": -1, "Pts": 60}, {"Pos": 9, "Team": "West Ham United", "MP": 38, "W": 14, "D": 10, "L": 14, "GF": 60, "GA": 74, "GD": -14, "Pts": 52}, {"Pos": 10, "Team": "Crystal Palace", "MP": 38, "W": 13, "D": 10, "L": 15, "GF": 57, "GA": 58, "GD": -1, "Pts": 49}, {"Pos": 11, "Team": "Brighton & Hove Albion", "MP": 38, "W": 12, "D": 12, "L": 14, "GF": 55, "GA": 62, "GD": -7, "Pts": 48}, {"Pos": 12, "Team": "Everton", "MP": 38, "W": 13, "D": 9, "L": 16, "GF": 40, "GA": 51, "GD": -11, "Pts": 48}, {"Pos": 13, "Team": "Bournemouth", "MP": 38, "W": 13, "D": 9, "L": 16, "GF": 54, "GA": 67, "GD": -13, "Pts": 48}, {"Pos": 14, "Team": "Fulham", "MP": 38, "W": 13, "D": 8, "L": 17, "GF": 55, "GA": 61, "GD": -6, "Pts": 47}, {"Pos": 15, "Team": "Wolverhampton Wanderers", "MP": 38, "W": 13, "D": 7, "L": 18, "GF": 50, "GA": 65, "GD": -15, "Pts": 46}, {"Pos": 16, "Team": "Brentford", "MP": 38, "W": 10, "D": 9, "L": 19, "GF": 56, "GA": 65, "GD": -9, "Pts": 39}, {"Pos": 17, "Team": "Nottingham Forest", "MP": 38, "W": 9, "D": 9, "L": 20, "GF": 49, "GA": 67, "GD": -18, "Pts": 36}, {"Pos": 18, "Team": "Luton Town", "MP": 38, "W": 6, "D": 8, "L": 24, "GF": 52, "GA": 85, "GD": -33, "Pts": 26}, {"Pos": 19, "Team": "Burnley", "MP": 38, "W": 5, "D": 9, "L": 24, "GF": 41, "GA": 78, "GD": -37, "Pts": 24}, {"Pos": 20, "Team": "Sheffield United", "MP": 38, "W": 3, "D": 7, "L": 28, "GF": 35, "GA": 104, "GD": -69, "Pts": 16}], "cumulative": {"Manchester City": [3, 6, 9, 12, 15, 18, 18, 18, 21, 24, 27, 28, 29, 30, 30, 33, 34, 37, 40, 43, 46, 49, 52, 53, 56, 59, 62, 63, 64, 67, 70, 73, 76, 79, 82, 85, 88, 91], "Arsenal": [3, 6, 7, 10, 13, 14, 17, 20, 21, 24, 24, 27, 30, 33, 36, 36, 39, 40, 40, 40, 43, 46, 49, 52, 55, 58, 61, 64, 65, 68, 71, 71, 74, 77, 80, 83, 86, 89], "Liverpool": [1, 4, 7, 10, 13, 16, 16, 17, 20, 23, 24, 27, 28, 31, 34, 37, 38, 39, 42, 45, 48, 51, 51, 54, 57, 60, 63, 64, 67, 70, 71, 71, 74, 74, 75, 78, 79, 82], "Aston Villa": [0, 3, 6, 6, 9, 12, 15, 16, 19, 22, 22, 25, 28, 29, 32, 35, 38, 39, 39, 42, 43, 43, 46, 46, 49, 52, 55, 55, 56, 59, 59, 60, 63, 66, 67, 67, 68, 68], "Tottenham Hotspur": [1, 4, 7, 10, 13, 14, 17, 20, 23, 26, 26, 26, 26, 27, 27, 30, 33, 36, 36, 39, 40, 43, 44, 47, 47, 50, 53, 53, 56, 57, 60, 60, 60, 60, 60, 63, 63, 66], "Chelsea": [1, 1, 4, 4, 5, 5, 8, 11, 12, 12, 15, 16, 16, 19, 19, 19, 22, 22, 25, 28, 31, 31, 31, 34, 35, 36, 39, 40, 43, 44, 47, 47, 48, 51, 54, 57, 60, 63], "Newcastle United": [3, 3, 3, 3, 6, 9, 12, 13, 16, 17, 20, 20, 23, 26, 26, 26, 29, 29, 29, 29, 29, 32, 33, 36, 37, 37, 40, 40, 43, 44, 47, 50, 50, 53, 56, 57, 57, 60], "Manchester United": [3, 3, 6, 6, 6, 9, 9, 12, 15, 15, 18, 21, 24, 24, 27, 27, 28, 28, 31, 31, 32, 35, 38, 41, 44, 44, 44, 47, 48, 48, 49, 50, 53, 54, 54, 54, 57, 60], "West Ham United": [1, 4, 7, 10, 10, 10, 13, 14, 14, 14, 14, 17, 20, 21, 24, 24, 27, 30, 33, 34, 35, 36, 36, 36, 36, 39, 42, 43, 44, 44, 45, 48, 48, 48, 49, 49, 52, 52], "Crystal Palace": [3, 3, 4, 7, 7, 8, 11, 12, 12, 12, 15, 15, 15, 16, 16, 16, 17, 18, 18, 21, 21, 24, 24, 24, 25, 28, 28, 29, 30, 30, 30, 33, 36, 39, 40, 43, 46, 49], "Brighton & Hove Albion": [3, 6, 6, 9, 12, 15, 15, 16, 16, 17, 18, 19, 22, 22, 25, 26, 26, 27, 30, 31, 32, 32, 35, 35, 38, 39, 39, 42, 42, 43, 43, 44, 44, 44, 47, 48, 48, 48], "Everton": [0, 0, 0, 1, 1, 4, 4, 7, 7, 10, 11, 14, 14, 17, 20, 23, 26, 26, 26, 26, 27, 28, 29, 29, 30, 31, 31, 31, 31, 32, 35, 35, 38, 41, 44, 45, 48, 48], "Bournemouth": [1, 1, 1, 2, 3, 3, 3, 3, 3, 6, 6, 9, 12, 13, 16, 19, 22, 25, 25, 25, 26, 27, 27, 28, 28, 31, 32, 35, 38, 41, 41, 42, 42, 45, 48, 48, 48, 48], "Fulham": [3, 3, 4, 4, 7, 8, 8, 11, 11, 12, 12, 12, 15, 15, 18, 21, 21, 21, 21, 24, 24, 25, 26, 29, 29, 32, 35, 35, 38, 39, 39, 39, 42, 42, 43, 44, 44, 47], "Wolverhampton Wanderers": [0, 0, 3, 3, 3, 4, 7, 8, 11, 12, 12, 15, 15, 15, 18, 19, 19, 22, 25, 28, 29, 29, 32, 32, 35, 38, 38, 41, 41, 42, 42, 43, 43, 43, 46, 46, 46, 46], "Brentford": [1, 4, 5, 6, 6, 6, 7, 7, 10, 13, 16, 16, 16, 19, 19, 19, 19, 19, 19, 22, 22, 22, 25, 25, 25, 25, 26, 26, 26, 27, 28, 29, 32, 35, 35, 36, 39, 39], "Nottingham Forest": [0, 3, 3, 6, 7, 7, 8, 9, 10, 10, 13, 13, 13, 13, 13, 14, 14, 14, 17, 20, 20, 20, 21, 21, 24, 24, 24, 24, 25, 26, 29, 29, 30, 30, 30, 33, 33, 36], "Luton Town": [0, 0, 0, 0, 1, 4, 4, 4, 5, 5, 6, 6, 9, 9, 9, 9, 12, 15, 15, 16, 19, 20, 20, 20, 20, 20, 21, 21, 22, 22, 22, 25, 25, 25, 25, 26, 26, 26], "Burnley": [0, 0, 0, 1, 1, 1, 4, 4, 4, 4, 4, 4, 4, 7, 7, 8, 8, 11, 11, 11, 12, 12, 13, 13, 13, 13, 13, 14, 17, 18, 19, 19, 20, 23, 24, 24, 24, 24], "Sheffield United": [0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 4, 5, 5, 5, 5, 8, 8, 9, 9, 9, 10, 10, 10, 13, 13, 13, 13, 14, 15, 15, 16, 16, 16, 16, 16, 16, 16, 16]}, "form": {"Manchester City": "WWWWW", "Arsenal": "WWWWW", "Liverpool": "WDWDL", "Aston Villa": "LDLDW", "Tottenham Hotspur": "WLWLL", "Chelsea": "WWWWW", "Newcastle United": "WLDWW", "Manchester United": "WWLLD", "West Ham United": "LWLDL", "Crystal Palace": "WWWDW", "Brighton & Hove Albion": "LLDWL", "Everton": "LWDWW", "Bournemouth": "LLLWW", "Fulham": "WLDDL", "Wolverhampton Wanderers": "LLLWL", "Brentford": "LWDLW", "Nottingham Forest": "WLWLL", "Luton Town": "LLDLL", "Burnley": "LLLDW", "Sheffield United": "LLLLL"}, "homeAway": {"Manchester City": {"home": [14, 5, 0], "away": [14, 2, 3]}, "Arsenal": {"home": [15, 2, 2], "away": [13, 3, 3]}, "Liverpool": {"home": [15, 3, 1], "away": [9, 7, 3]}, "Aston Villa": {"home": [12, 4, 3], "away": [8, 4, 7]}, "Tottenham Hotspur": {"home": [13, 0, 6], "away": [7, 6, 6]}, "Chelsea": {"home": [11, 4, 4], "away": [7, 5, 7]}, "Newcastle United": {"home": [12, 4, 3], "away": [6, 2, 11]}, "Manchester United": {"home": [10, 3, 6], "away": [8, 3, 8]}, "West Ham United": {"home": [7, 8, 4], "away": [7, 2, 10]}, "Crystal Palace": {"home": [8, 4, 7], "away": [5, 6, 8]}, "Brighton & Hove Albion": {"home": [8, 6, 5], "away": [4, 6, 9]}, "Everton": {"home": [8, 4, 7], "away": [5, 5, 9]}, "Bournemouth": {"home": [7, 6, 6], "away": [6, 3, 10]}, "Fulham": {"home": [9, 2, 8], "away": [4, 6, 9]}, "Wolverhampton Wanderers": {"home": [8, 3, 8], "away": [5, 4, 10]}, "Brentford": {"home": [5, 7, 7], "away": [5, 2, 12]}, "Nottingham Forest": {"home": [5, 5, 9], "away": [4, 4, 11]}, "Luton Town": {"home": [4, 4, 11], "away": [2, 4, 13]}, "Burnley": {"home": [2, 4, 13], "away": [3, 5, 11]}, "Sheffield United": {"home": [2, 4, 13], "away": [1, 3, 15]}}, "goalsPerMW": {"Manchester City": {"gf": [3, 1, 2, 5, 3, 2, 1, 0, 2, 3, 6, 4, 1, 3, 0, 2, 2, 3, 2, 3, 3, 3, 2, 1, 1, 1, 3, 1, 0, 4, 4, 5, 4, 2, 5, 4, 2, 3], "ga": [0, 0, 1, 1, 1, 0, 2, 1, 1, 0, 1, 4, 1, 3, 1, 1, 2, 1, 0, 2, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 2, 1, 0, 0, 1, 0, 0, 1]}, "Arsenal": {"gf": [2, 1, 2, 3, 1, 2, 4, 1, 2, 5, 0, 3, 1, 2, 4, 0, 2, 1, 0, 1, 5, 2, 3, 6, 5, 4, 6, 2, 0, 2, 3, 0, 2, 5, 3, 3, 1, 2], "ga": [1, 0, 2, 1, 0, 2, 0, 0, 2, 0, 1, 1, 0, 1, 3, 1, 0, 1, 2, 2, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0, 2, 0, 0, 2, 0, 0, 1]}, "Liverpool": {"gf": [1, 3, 2, 3, 3, 3, 1, 2, 2, 3, 1, 3, 1, 4, 2, 2, 0, 1, 2, 4, 4, 4, 1, 3, 4, 4, 1, 1, 2, 3, 2, 0, 3, 0, 2, 4, 3, 2], "ga": [1, 1, 1, 0, 1, 1, 2, 2, 0, 0, 1, 0, 1, 3, 0, 1, 0, 1, 0, 2, 0, 1, 3, 1, 1, 1, 0, 1, 1, 1, 2, 1, 1, 2, 2, 2, 3, 0]}, "Aston Villa": {"gf": [1, 4, 3, 0, 3, 1, 6, 1, 4, 3, 0, 3, 2, 2, 1, 1, 2, 1, 2, 3, 0, 1, 5, 1, 2, 4, 3, 0, 1, 2, 1, 3, 2, 3, 2, 0, 3, 0], "ga": [5, 0, 1, 3, 1, 0, 1, 1, 1, 1, 2, 1, 1, 2, 0, 0, 1, 1, 3, 2, 0, 3, 0, 2, 1, 2, 2, 4, 1, 0, 4, 3, 0, 1, 2, 1, 3, 5]}, "Tottenham Hotspur": {"gf": [2, 2, 2, 5, 2, 2, 2, 1, 2, 2, 1, 1, 1, 3, 1, 4, 2, 2, 2, 3, 2, 3, 2, 2, 1, 3, 4, 0, 2, 1, 3, 0, 2, 0, 2, 2, 0, 3], "ga": [2, 0, 0, 2, 1, 2, 1, 0, 0, 1, 4, 2, 2, 3, 2, 1, 0, 1, 4, 1, 2, 2, 2, 1, 2, 1, 0, 3, 1, 1, 1, 4, 3, 2, 4, 1, 2, 0]}, "Chelsea": {"gf": [1, 1, 3, 0, 0, 0, 2, 4, 2, 0, 4, 4, 1, 3, 1, 0, 2, 1, 2, 3, 1, 1, 2, 3, 1, 2, 3, 2, 4, 2, 6, 0, 2, 2, 5, 3, 2, 2], "ga": [1, 3, 0, 1, 0, 1, 0, 1, 2, 2, 1, 4, 4, 2, 2, 2, 0, 2, 1, 2, 0, 4, 4, 1, 1, 2, 2, 2, 3, 2, 0, 5, 2, 0, 0, 2, 1, 1]}, "Newcastle United": {"gf": [5, 0, 1, 1, 1, 8, 2, 2, 4, 2, 1, 0, 4, 1, 0, 1, 3, 0, 1, 2, 2, 3, 4, 3, 2, 1, 3, 2, 4, 1, 1, 4, 0, 5, 4, 1, 2, 4], "ga": [1, 1, 2, 3, 0, 0, 0, 2, 0, 2, 0, 2, 1, 0, 3, 4, 0, 1, 3, 4, 3, 1, 4, 2, 2, 4, 0, 3, 3, 1, 0, 0, 2, 1, 1, 1, 3, 2]}, "Manchester United": {"gf": [1, 0, 3, 1, 1, 1, 0, 2, 2, 0, 1, 1, 3, 0, 2, 0, 0, 0, 3, 1, 2, 4, 3, 2, 2, 1, 1, 2, 1, 3, 2, 2, 4, 1, 0, 0, 3, 2], "ga": [0, 2, 2, 3, 3, 0, 1, 1, 1, 3, 0, 0, 0, 1, 1, 3, 0, 2, 2, 2, 2, 3, 0, 1, 1, 2, 3, 0, 1, 4, 2, 2, 2, 1, 4, 1, 2, 0]}, "West Ham United": {"gf": [1, 3, 3, 2, 1, 1, 2, 2, 1, 0, 2, 3, 2, 1, 2, 0, 3, 2, 2, 0, 2, 1, 0, 0, 0, 4, 3, 2, 1, 3, 1, 2, 0, 2, 2, 0, 3, 1], "ga": [1, 1, 1, 1, 3, 3, 0, 2, 4, 1, 3, 2, 1, 1, 1, 5, 0, 0, 0, 0, 2, 1, 3, 6, 2, 2, 1, 2, 1, 4, 1, 1, 2, 5, 2, 5, 1, 3]}, "Crystal Palace": {"gf": [1, 0, 1, 3, 1, 0, 1, 0, 0, 1, 2, 2, 1, 1, 0, 1, 2, 1, 1, 3, 0, 3, 1, 1, 1, 3, 1, 1, 1, 0, 2, 1, 5, 2, 1, 4, 3, 5], "ga": [0, 1, 1, 2, 3, 0, 0, 0, 4, 2, 0, 3, 2, 1, 2, 2, 2, 1, 2, 1, 5, 2, 4, 3, 1, 0, 3, 1, 1, 1, 4, 0, 2, 0, 1, 0, 1, 0]}, "Brighton & Hove Albion": {"gf": [4, 4, 1, 3, 3, 3, 1, 2, 1, 1, 1, 1, 3, 2, 2, 1, 0, 1, 4, 0, 0, 0, 4, 1, 5, 1, 0, 1, 1, 0, 0, 1, 0, 0, 1, 1, 1, 0], "ga": [1, 1, 3, 1, 1, 1, 6, 2, 2, 1, 1, 1, 2, 3, 1, 1, 2, 1, 2, 0, 0, 4, 1, 2, 0, 1, 3, 0, 2, 0, 3, 1, 4, 3, 0, 1, 2, 2]}, "Everton": {"gf": [0, 0, 0, 2, 0, 3, 1, 3, 0, 1, 1, 3, 0, 1, 3, 2, 2, 1, 1, 0, 0, 0, 2, 0, 1, 1, 1, 0, 1, 1, 1, 0, 2, 2, 1, 1, 1, 1], "ga": [1, 4, 1, 2, 1, 1, 2, 0, 2, 0, 1, 2, 3, 0, 0, 0, 0, 2, 3, 3, 0, 0, 2, 2, 1, 1, 3, 2, 2, 1, 0, 6, 0, 0, 0, 1, 0, 2]}, "Bournemouth": {"gf": [1, 1, 0, 2, 0, 1, 0, 0, 1, 2, 1, 2, 3, 2, 2, 3, 3, 3, 1, 0, 1, 1, 1, 2, 0, 2, 2, 4, 2, 1, 1, 2, 1, 1, 3, 0, 1, 1], "ga": [1, 3, 2, 2, 0, 3, 4, 3, 2, 1, 6, 0, 1, 2, 0, 0, 2, 0, 3, 4, 1, 1, 3, 2, 1, 0, 2, 3, 1, 0, 2, 2, 3, 0, 0, 3, 2, 2]}, "Fulham": {"gf": [1, 0, 2, 1, 1, 0, 0, 3, 0, 1, 0, 1, 3, 3, 5, 5, 0, 0, 0, 2, 0, 0, 2, 3, 1, 2, 3, 1, 3, 3, 1, 0, 2, 1, 1, 0, 0, 4], "ga": [0, 3, 2, 5, 0, 0, 2, 1, 2, 1, 1, 3, 2, 4, 0, 0, 3, 2, 3, 1, 1, 0, 2, 1, 2, 1, 0, 2, 0, 3, 3, 1, 0, 3, 1, 0, 4, 2]}, "Wolverhampton Wanderers": {"gf": [0, 1, 1, 2, 1, 1, 2, 1, 2, 2, 1, 2, 2, 1, 1, 1, 0, 2, 4, 3, 0, 3, 4, 0, 2, 1, 0, 2, 0, 1, 1, 2, 0, 0, 2, 1, 1, 0], "ga": [1, 4, 0, 3, 3, 1, 1, 1, 1, 2, 2, 1, 3, 2, 0, 1, 3, 1, 1, 0, 0, 4, 2, 2, 1, 0, 3, 1, 2, 1, 2, 2, 2, 1, 1, 5, 3, 2]}, "Brentford": {"gf": [2, 3, 1, 2, 0, 1, 1, 1, 3, 2, 3, 0, 0, 3, 1, 0, 1, 1, 1, 3, 2, 1, 2, 1, 0, 2, 2, 1, 1, 1, 0, 3, 2, 5, 0, 0, 2, 2], "ga": [2, 0, 1, 2, 1, 3, 1, 2, 0, 0, 2, 3, 1, 1, 2, 1, 2, 4, 3, 2, 3, 3, 0, 4, 1, 4, 2, 2, 2, 1, 0, 3, 0, 1, 1, 0, 1, 4]}, "Nottingham Forest": {"gf": [1, 2, 2, 1, 1, 0, 1, 0, 2, 0, 2, 2, 2, 0, 0, 1, 0, 2, 3, 2, 2, 1, 1, 2, 2, 2, 0, 0, 1, 1, 3, 1, 2, 0, 0, 3, 2, 2], "ga": [2, 1, 3, 0, 1, 2, 1, 0, 2, 3, 0, 3, 3, 1, 5, 1, 2, 3, 1, 1, 3, 2, 1, 3, 0, 4, 1, 1, 1, 1, 1, 3, 2, 2, 2, 1, 3, 1]}, "Luton Town": {"gf": [1, 0, 1, 0, 1, 2, 1, 0, 2, 1, 1, 0, 2, 1, 3, 1, 1, 3, 2, 1, 4, 4, 1, 1, 1, 2, 1, 3, 1, 1, 0, 2, 1, 1, 1, 1, 1, 2], "ga": [4, 3, 2, 1, 1, 1, 2, 1, 2, 3, 1, 1, 1, 3, 4, 2, 0, 2, 3, 1, 0, 4, 3, 2, 4, 3, 1, 4, 1, 2, 2, 1, 5, 5, 2, 1, 3, 4]}, "Burnley": {"gf": [0, 1, 2, 1, 0, 0, 2, 1, 0, 1, 0, 1, 1, 5, 0, 1, 0, 2, 0, 2, 1, 1, 2, 1, 0, 0, 0, 2, 2, 2, 1, 0, 1, 4, 1, 1, 1, 1], "ga": [3, 3, 5, 1, 1, 2, 1, 4, 3, 2, 2, 3, 2, 0, 1, 1, 2, 0, 2, 3, 1, 3, 2, 3, 5, 3, 2, 2, 1, 2, 1, 1, 1, 1, 1, 4, 2, 2]}, "Sheffield United": {"gf": [0, 1, 1, 2, 1, 0, 0, 1, 1, 0, 2, 1, 1, 0, 0, 1, 0, 1, 2, 0, 2, 2, 0, 3, 0, 0, 0, 2, 3, 1, 2, 0, 1, 2, 1, 1, 0, 0], "ga": [1, 2, 2, 2, 2, 8, 2, 3, 2, 5, 1, 1, 3, 5, 2, 0, 2, 1, 3, 2, 2, 3, 5, 1, 5, 1, 6, 2, 3, 3, 2, 2, 4, 4, 5, 3, 1, 3]}}, "scatter": [{"Team": "Manchester City", "GF": 96, "GA": 34, "Pts": 91}, {"Team": "Arsenal", "GF": 91, "GA": 29, "Pts": 89}, {"Team": "Liverpool", "GF": 86, "GA": 41, "Pts": 82}, {"Team": "Aston Villa", "GF": 76, "GA": 61, "Pts": 68}, {"Team": "Tottenham Hotspur", "GF": 74, "GA": 61, "Pts": 66}, {"Team": "Chelsea", "GF": 77, "GA": 63, "Pts": 63}, {"Team": "Newcastle United", "GF": 85, "GA": 62, "Pts": 60}, {"Team": "Manchester United", "GF": 57, "GA": 58, "Pts": 60}, {"Team": "West Ham United", "GF": 60, "GA": 74, "Pts": 52}, {"Team": "Crystal Palace", "GF": 57, "GA": 58, "Pts": 49}, {"Team": "Brighton & Hove Albion", "GF": 55, "GA": 62, "Pts": 48}, {"Team": "Everton", "GF": 40, "GA": 51, "Pts": 48}, {"Team": "Bournemouth", "GF": 54, "GA": 67, "Pts": 48}, {"Team": "Fulham", "GF": 55, "GA": 61, "Pts": 47}, {"Team": "Wolverhampton Wanderers", "GF": 50, "GA": 65, "Pts": 46}, {"Team": "Brentford", "GF": 56, "GA": 65, "Pts": 39}, {"Team": "Nottingham Forest", "GF": 49, "GA": 67, "Pts": 36}, {"Team": "Luton Town", "GF": 52, "GA": 85, "Pts": 26}, {"Team": "Burnley", "GF": 41, "GA": 78, "Pts": 24}, {"Team": "Sheffield United", "GF": 35, "GA": 104, "Pts": 16}], "radar": {"Manchester City": {"Attack": 100.0, "Defence": 93.3, "Home Form": 97.4, "Away Form": 100.0, "Clean Sheets": 70.6, "Win Rate": 100.0}, "Arsenal": {"Attack": 91.8, "Defence": 100.0, "Home Form": 97.4, "Away Form": 94.7, "Clean Sheets": 100.0, "Win Rate": 100.0}, "Liverpool": {"Attack": 83.6, "Defence": 84.0, "Home Form": 100.0, "Away Form": 73.7, "Clean Sheets": 52.9, "Win Rate": 84.0}, "Aston Villa": {"Attack": 67.2, "Defence": 57.3, "Home Form": 78.9, "Away Form": 57.9, "Clean Sheets": 41.2, "Win Rate": 68.0}, "Tottenham Hotspur": {"Attack": 63.9, "Defence": 57.3, "Home Form": 76.3, "Away Form": 55.3, "Clean Sheets": 35.3, "Win Rate": 68.0}, "Chelsea": {"Attack": 68.9, "Defence": 54.7, "Home Form": 71.1, "Away Form": 52.6, "Clean Sheets": 41.2, "Win Rate": 60.0}, "Newcastle United": {"Attack": 82.0, "Defence": 56.0, "Home Form": 78.9, "Away Form": 36.8, "Clean Sheets": 52.9, "Win Rate": 60.0}, "Manchester United": {"Attack": 36.1, "Defence": 61.3, "Home Form": 60.5, "Away Form": 55.3, "Clean Sheets": 47.1, "Win Rate": 60.0}, "West Ham United": {"Attack": 41.0, "Defence": 40.0, "Home Form": 50.0, "Away Form": 44.7, "Clean Sheets": 23.5, "Win Rate": 44.0}, "Crystal Palace": {"Attack": 36.1, "Defence": 61.3, "Home Form": 47.4, "Away Form": 39.5, "Clean Sheets": 52.9, "Win Rate": 40.0}, "Brighton & Hove Albion": {"Attack": 32.8, "Defence": 56.0, "Home Form": 52.6, "Away Form": 31.6, "Clean Sheets": 29.4, "Win Rate": 36.0}, "Everton": {"Attack": 8.2, "Defence": 70.7, "Home Form": 47.4, "Away Form": 36.8, "Clean Sheets": 70.6, "Win Rate": 40.0}, "Bournemouth": {"Attack": 31.1, "Defence": 49.3, "Home Form": 44.7, "Away Form": 39.5, "Clean Sheets": 47.1, "Win Rate": 40.0}, "Fulham": {"Attack": 32.8, "Defence": 57.3, "Home Form": 50.0, "Away Form": 31.6, "Clean Sheets": 52.9, "Win Rate": 40.0}, "Wolverhampton Wanderers": {"Attack": 24.6, "Defence": 52.0, "Home Form": 44.7, "Away Form": 34.2, "Clean Sheets": 23.5, "Win Rate": 40.0}, "Brentford": {"Attack": 34.4, "Defence": 52.0, "Home Form": 31.6, "Away Form": 28.9, "Clean Sheets": 35.3, "Win Rate": 28.0}, "Nottingham Forest": {"Attack": 23.0, "Defence": 49.3, "Home Form": 26.3, "Away Form": 26.3, "Clean Sheets": 17.6, "Win Rate": 24.0}, "Luton Town": {"Attack": 27.9, "Defence": 25.3, "Home Form": 15.8, "Away Form": 10.5, "Clean Sheets": 5.9, "Win Rate": 12.0}, "Burnley": {"Attack": 9.8, "Defence": 34.7, "Home Form": 0.0, "Away Form": 21.1, "Clean Sheets": 5.9, "Win Rate": 8.0}, "Sheffield United": {"Attack": 0.0, "Defence": 0.0, "Home Form": 0.0, "Away Form": 0.0, "Clean Sheets": 0.0, "Win Rate": 0.0}}, "radarAvg": {"Attack": 44.8, "Defence": 55.6, "Home Form": 53.5, "Away Form": 43.5, "Clean Sheets": 40.3, "Win Rate": 47.6}, "radarRaw": {"Manchester City": {"Attack": 96, "Defence": 34, "Home Form": 47, "Away Form": 44, "Clean Sheets": 13, "Win Rate": 0.7368421052631579}, "Arsenal": {"Attack": 91, "Defence": 29, "Home Form": 47, "Away Form": 42, "Clean Sheets": 18, "Win Rate": 0.7368421052631579}, "Liverpool": {"Attack": 86, "Defence": 41, "Home Form": 48, "Away Form": 34, "Clean Sheets": 10, "Win Rate": 0.631578947368421}, "Aston Villa": {"Attack": 76, "Defence": 61, "Home Form": 40, "Away Form": 28, "Clean Sheets": 8, "Win Rate": 0.5263157894736842}, "Tottenham Hotspur": {"Attack": 74, "Defence": 61, "Home Form": 39, "Away Form": 27, "Clean Sheets": 7, "Win Rate": 0.5263157894736842}, "Chelsea": {"Attack": 77, "Defence": 63, "Home Form": 37, "Away Form": 26, "Clean Sheets": 8, "Win Rate": 0.47368421052631576}, "Newcastle United": {"Attack": 85, "Defence": 62, "Home Form": 40, "Away Form": 20, "Clean Sheets": 10, "Win Rate": 0.47368421052631576}, "Manchester United": {"Attack": 57, "Defence": 58, "Home Form": 33, "Away Form": 27, "Clean Sheets": 9, "Win Rate": 0.47368421052631576}, "West Ham United": {"Attack": 60, "Defence": 74, "Home Form": 29, "Away Form": 23, "Clean Sheets": 5, "Win Rate": 0.3684210526315789}, "Crystal Palace": {"Attack": 57, "Defence": 58, "Home Form": 28, "Away Form": 21, "Clean Sheets": 10, "Win Rate": 0.34210526315789475}, "Brighton & Hove Albion": {"Attack": 55, "Defence": 62, "Home Form": 30, "Away Form": 18, "Clean Sheets": 6, "Win Rate": 0.3157894736842105}, "Everton": {"Attack": 40, "Defence": 51, "Home Form": 28, "Away Form": 20, "Clean Sheets": 13, "Win Rate": 0.34210526315789475}, "Bournemouth": {"Attack": 54, "Defence": 67, "Home Form": 27, "Away Form": 21, "Clean Sheets": 9, "Win Rate": 0.34210526315789475}, "Fulham": {"Attack": 55, "Defence": 61, "Home Form": 29, "Away Form": 18, "Clean Sheets": 10, "Win Rate": 0.34210526315789475}, "Wolverhampton Wanderers": {"Attack": 50, "Defence": 65, "Home Form": 27, "Away Form": 19, "Clean Sheets": 5, "Win Rate": 0.34210526315789475}, "Brentford": {"Attack": 56, "Defence": 65, "Home Form": 22, "Away Form": 17, "Clean Sheets": 7, "Win Rate": 0.2631578947368421}, "Nottingham Forest": {"Attack": 49, "Defence": 67, "Home Form": 20, "Away Form": 16, "Clean Sheets": 4, "Win Rate": 0.23684210526315788}, "Luton Town": {"Attack": 52, "Defence": 85, "Home Form": 16, "Away Form": 10, "Clean Sheets": 2, "Win Rate": 0.15789473684210525}, "Burnley": {"Attack": 41, "Defence": 78, "Home Form": 10, "Away Form": 14, "Clean Sheets": 2, "Win Rate": 0.13157894736842105}, "Sheffield United": {"Attack": 35, "Defence": 104, "Home Form": 10, "Away Form": 6, "Clean Sheets": 1, "Win Rate": 0.07894736842105263}}, "kpi": {"matchweek": 38, "topScorer": "Manchester City", "topScorerGF": 96, "bestDefence": "Arsenal", "bestDefenceGA": 29, "totalGoals": 1246}}, "2024-25": {"standings": [{"Pos": 1, "Team": "Liverpool", "MP": 38, "W": 25, "D": 9, "L": 4, "GF": 86, "GA": 41, "GD": 45, "Pts": 84}, {"Pos": 2, "Team": "Arsenal", "MP": 38, "W": 20, "D": 14, "L": 4, "GF": 69, "GA": 34, "GD": 35, "Pts": 74}, {"Pos": 3, "Team": "Manchester City", "MP": 38, "W": 21, "D": 8, "L": 9, "GF": 72, "GA": 44, "GD": 28, "Pts": 71}, {"Pos": 4, "Team": "Chelsea", "MP": 38, "W": 20, "D": 9, "L": 9, "GF": 64, "GA": 43, "GD": 21, "Pts": 69}, {"Pos": 5, "Team": "Newcastle United", "MP": 38, "W": 20, "D": 6, "L": 12, "GF": 68, "GA": 47, "GD": 21, "Pts": 66}, {"Pos": 6, "Team": "Aston Villa", "MP": 38, "W": 19, "D": 9, "L": 10, "GF": 58, "GA": 51, "GD": 7, "Pts": 66}, {"Pos": 7, "Team": "Nottingham Forest", "MP": 38, "W": 19, "D": 8, "L": 11, "GF": 58, "GA": 46, "GD": 12, "Pts": 65}, {"Pos": 8, "Team": "Brighton & Hove Albion", "MP": 38, "W": 16, "D": 13, "L": 9, "GF": 66, "GA": 59, "GD": 7, "Pts": 61}, {"Pos": 9, "Team": "Bournemouth", "MP": 38, "W": 15, "D": 11, "L": 12, "GF": 58, "GA": 46, "GD": 12, "Pts": 56}, {"Pos": 10, "Team": "Brentford", "MP": 38, "W": 16, "D": 8, "L": 14, "GF": 66, "GA": 57, "GD": 9, "Pts": 56}, {"Pos": 11, "Team": "Fulham", "MP": 38, "W": 15, "D": 9, "L": 14, "GF": 54, "GA": 54, "GD": 0, "Pts": 54}, {"Pos": 12, "Team": "Crystal Palace", "MP": 38, "W": 13, "D": 14, "L": 11, "GF": 51, "GA": 51, "GD": 0, "Pts": 53}, {"Pos": 13, "Team": "Everton", "MP": 38, "W": 11, "D": 15, "L": 12, "GF": 42, "GA": 44, "GD": -2, "Pts": 48}, {"Pos": 14, "Team": "West Ham United", "MP": 38, "W": 11, "D": 10, "L": 17, "GF": 46, "GA": 62, "GD": -16, "Pts": 43}, {"Pos": 15, "Team": "Manchester United", "MP": 38, "W": 11, "D": 9, "L": 18, "GF": 44, "GA": 54, "GD": -10, "Pts": 42}, {"Pos": 16, "Team": "Wolverhampton Wanderers", "MP": 38, "W": 12, "D": 6, "L": 20, "GF": 54, "GA": 69, "GD": -15, "Pts": 42}, {"Pos": 17, "Team": "Tottenham Hotspur", "MP": 38, "W": 11, "D": 5, "L": 22, "GF": 64, "GA": 65, "GD": -1, "Pts": 38}, {"Pos": 18, "Team": "Leicester City", "MP": 38, "W": 6, "D": 7, "L": 25, "GF": 33, "GA": 80, "GD": -47, "Pts": 25}, {"Pos": 19, "Team": "Ipswich Town", "MP": 38, "W": 4, "D": 10, "L": 24, "GF": 36, "GA": 82, "GD": -46, "Pts": 22}, {"Pos": 20, "Team": "Southampton", "MP": 38, "W": 2, "D": 6, "L": 30, "GF": 26, "GA": 86, "GD": -60, "Pts": 12}], "cumulative": {"Liverpool": [3, 6, 9, 9, 12, 15, 18, 21, 22, 25, 28, 31, 34, 35, 36, 39, 42, 45, 46, 47, 50, 53, 56, 57, 60, 61, 64, 67, 70, 73, 73, 76, 79, 82, 82, 83, 83, 84], "Arsenal": [3, 6, 7, 10, 11, 14, 17, 17, 18, 18, 19, 22, 25, 28, 29, 30, 33, 36, 39, 40, 43, 44, 47, 50, 53, 53, 54, 55, 58, 61, 62, 63, 66, 67, 67, 68, 71, 74], "Manchester City": [3, 6, 9, 12, 13, 14, 17, 20, 23, 23, 23, 23, 23, 26, 27, 27, 27, 28, 31, 34, 35, 38, 41, 41, 44, 44, 47, 47, 48, 51, 52, 55, 58, 61, 64, 65, 68, 71], "Chelsea": [0, 3, 4, 7, 10, 13, 14, 14, 17, 18, 19, 22, 25, 28, 31, 34, 35, 35, 35, 36, 37, 40, 40, 43, 43, 43, 46, 49, 49, 52, 53, 54, 57, 60, 63, 63, 66, 69], "Newcastle United": [3, 4, 7, 10, 10, 11, 12, 12, 12, 15, 18, 18, 19, 20, 20, 23, 26, 29, 32, 35, 38, 38, 41, 41, 41, 44, 44, 47, 50, 53, 56, 59, 59, 62, 63, 66, 66, 66], "Aston Villa": [3, 3, 6, 9, 12, 13, 14, 17, 18, 18, 18, 19, 19, 22, 25, 25, 28, 28, 29, 32, 35, 36, 37, 37, 38, 39, 42, 42, 45, 48, 51, 54, 57, 57, 60, 63, 66, 66], "Nottingham Forest": [1, 4, 5, 8, 9, 9, 10, 13, 16, 19, 19, 19, 22, 22, 25, 28, 31, 34, 37, 40, 41, 44, 44, 47, 47, 47, 48, 51, 54, 57, 57, 57, 60, 60, 61, 62, 65, 65], "Brighton & Hove Albion": [3, 6, 7, 8, 9, 9, 12, 15, 16, 16, 19, 22, 23, 23, 24, 24, 25, 26, 27, 28, 31, 34, 34, 34, 37, 40, 43, 46, 47, 47, 47, 48, 48, 51, 52, 55, 58, 61], "Bournemouth": [1, 2, 5, 5, 5, 8, 8, 11, 12, 15, 15, 15, 18, 21, 24, 25, 28, 29, 30, 33, 34, 37, 40, 40, 43, 43, 43, 44, 44, 44, 45, 48, 49, 50, 53, 53, 53, 56], "Brentford": [3, 3, 6, 6, 6, 7, 10, 10, 13, 13, 16, 17, 20, 20, 23, 23, 23, 24, 24, 27, 28, 28, 31, 31, 34, 37, 38, 38, 41, 41, 42, 43, 46, 49, 52, 55, 55, 56], "Fulham": [0, 3, 4, 5, 8, 11, 11, 11, 12, 15, 18, 18, 19, 22, 23, 24, 25, 28, 29, 30, 30, 33, 33, 36, 39, 39, 42, 42, 45, 45, 48, 48, 48, 51, 51, 51, 54, 54], "Crystal Palace": [0, 0, 1, 2, 3, 3, 3, 3, 6, 7, 7, 8, 9, 12, 13, 16, 16, 17, 20, 21, 24, 27, 27, 30, 30, 33, 36, 39, 40, 43, 43, 43, 44, 45, 46, 49, 52, 53], "Everton": [0, 0, 0, 0, 1, 4, 5, 8, 9, 9, 10, 11, 11, 14, 15, 16, 17, 17, 17, 17, 20, 23, 26, 27, 30, 31, 32, 33, 34, 34, 35, 38, 38, 38, 39, 42, 45, 48], "West Ham United": [0, 3, 3, 4, 4, 5, 8, 8, 11, 11, 12, 15, 15, 15, 18, 19, 20, 23, 23, 23, 26, 26, 27, 27, 27, 30, 33, 33, 34, 34, 35, 35, 36, 36, 37, 40, 40, 43], "Manchester United": [3, 3, 3, 6, 7, 7, 8, 11, 11, 12, 15, 16, 19, 19, 19, 22, 22, 22, 22, 23, 26, 26, 29, 29, 29, 30, 33, 34, 37, 37, 38, 38, 38, 39, 39, 39, 39, 42], "Wolverhampton Wanderers": [0, 0, 1, 1, 1, 1, 1, 1, 2, 3, 6, 9, 9, 9, 9, 9, 12, 15, 16, 16, 16, 16, 16, 19, 19, 22, 22, 23, 26, 29, 32, 35, 38, 41, 41, 41, 41, 42], "Tottenham Hotspur": [1, 4, 4, 4, 7, 10, 10, 13, 13, 16, 16, 19, 20, 20, 20, 23, 23, 23, 24, 24, 24, 24, 24, 27, 30, 33, 33, 34, 34, 34, 37, 37, 37, 37, 38, 38, 38, 38], "Leicester City": [1, 1, 1, 2, 3, 3, 6, 9, 9, 10, 10, 10, 10, 13, 14, 14, 14, 14, 14, 14, 14, 14, 17, 17, 17, 17, 17, 17, 17, 17, 17, 18, 18, 18, 21, 22, 25, 25], "Ipswich Town": [0, 0, 1, 2, 3, 4, 4, 4, 4, 5, 8, 9, 9, 9, 9, 12, 12, 12, 15, 16, 16, 16, 16, 16, 17, 17, 17, 17, 17, 20, 20, 21, 21, 21, 22, 22, 22, 22], "Southampton": [0, 0, 0, 0, 1, 1, 1, 1, 1, 4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6, 6, 9, 9, 9, 9, 9, 9, 10, 10, 10, 11, 11, 11, 12, 12, 12]}, "form": {"Liverpool": "DLDLW", "Arsenal": "WWDLD", "Manchester City": "WWDWW", "Chelsea": "WWLWW", "Newcastle United": "LLWDW", "Aston Villa": "LWWWL", "Nottingham Forest": "LWDDL", "Brighton & Hove Albion": "WWWDW", "Bournemouth": "WLLWD", "Brentford": "DLWWW", "Fulham": "LWLLW", "Crystal Palace": "DWWDD", "Everton": "WWWDL", "West Ham United": "WLWDL", "Manchester United": "WLLLD", "Wolverhampton Wanderers": "DLLLW", "Tottenham Hotspur": "LLLDL", "Leicester City": "LWDWL", "Ipswich Town": "LLLDL", "Southampton": "LLDLL"}, "homeAway": {"Liverpool": {"home": [14, 4, 1], "away": [11, 5, 3]}, "Arsenal": {"home": [11, 6, 2], "away": [9, 8, 2]}, "Manchester City": {"home": [13, 3, 3], "away": [8, 5, 6]}, "Chelsea": {"home": [12, 5, 2], "away": [8, 4, 7]}, "Newcastle United": {"home": [12, 2, 5], "away": [8, 4, 7]}, "Aston Villa": {"home": [11, 7, 1], "away": [8, 2, 9]}, "Nottingham Forest": {"home": [9, 5, 5], "away": [10, 3, 6]}, "Brighton & Hove Albion": {"home": [8, 8, 3], "away": [8, 5, 6]}, "Bournemouth": {"home": [8, 4, 7], "away": [7, 7, 5]}, "Brentford": {"home": [9, 4, 6], "away": [7, 4, 8]}, "Fulham": {"home": [7, 5, 7], "away": [8, 4, 7]}, "Crystal Palace": {"home": [6, 7, 6], "away": [7, 7, 5]}, "Everton": {"home": [5, 9, 5], "away": [6, 6, 7]}, "West Ham United": {"home": [5, 5, 9], "away": [6, 5, 8]}, "Manchester United": {"home": [7, 3, 9], "away": [4, 6, 9]}, "Wolverhampton Wanderers": {"home": [6, 3, 10], "away": [6, 3, 10]}, "Tottenham Hotspur": {"home": [6, 3, 10], "away": [5, 2, 12]}, "Leicester City": {"home": [4, 3, 12], "away": [2, 4, 13]}, "Ipswich Town": {"home": [1, 4, 14], "away": [3, 6, 10]}, "Southampton": {"home": [1, 3, 15], "away": [1, 3, 15]}}, "goalsPerMW": {"Liverpool": {"gf": [2, 2, 3, 0, 3, 2, 1, 2, 2, 2, 2, 3, 2, 3, 2, 6, 3, 5, 2, 1, 2, 4, 2, 2, 2, 2, 2, 2, 3, 1, 2, 2, 1, 5, 1, 2, 2, 1], "ga": [0, 0, 0, 1, 0, 1, 0, 1, 2, 1, 0, 2, 0, 3, 2, 3, 1, 0, 2, 1, 0, 1, 0, 2, 1, 2, 0, 0, 1, 0, 3, 1, 0, 1, 3, 2, 3, 1]}, "Arsenal": {"gf": [2, 2, 1, 1, 2, 4, 3, 0, 2, 0, 1, 3, 5, 2, 1, 0, 5, 1, 3, 1, 2, 2, 1, 5, 2, 0, 0, 1, 1, 2, 1, 1, 4, 2, 1, 2, 1, 2], "ga": [0, 0, 1, 0, 2, 2, 1, 2, 2, 1, 1, 0, 2, 0, 1, 0, 1, 0, 1, 1, 1, 2, 0, 1, 0, 1, 0, 1, 0, 1, 1, 1, 0, 2, 2, 2, 0, 1]}, "Manchester City": {"gf": [2, 4, 3, 2, 2, 1, 3, 2, 1, 1, 1, 0, 0, 3, 2, 1, 1, 1, 2, 4, 2, 6, 3, 1, 4, 0, 1, 0, 2, 2, 0, 5, 2, 2, 1, 0, 3, 2], "ga": [0, 1, 1, 1, 2, 1, 2, 1, 0, 2, 2, 4, 2, 0, 2, 2, 2, 1, 0, 1, 2, 0, 1, 5, 0, 2, 0, 1, 2, 0, 0, 2, 0, 1, 0, 0, 1, 0]}, "Chelsea": {"gf": [0, 6, 1, 1, 3, 4, 1, 1, 2, 1, 1, 2, 3, 5, 4, 2, 0, 1, 0, 1, 2, 3, 1, 2, 0, 1, 4, 1, 0, 1, 0, 2, 2, 1, 3, 0, 1, 1], "ga": [2, 2, 1, 0, 0, 2, 1, 2, 1, 1, 1, 1, 0, 1, 3, 1, 0, 2, 2, 1, 2, 1, 3, 1, 3, 2, 0, 0, 1, 0, 0, 2, 1, 0, 1, 2, 0, 0]}, "Newcastle United": {"gf": [1, 1, 2, 2, 1, 1, 0, 0, 1, 1, 3, 0, 1, 3, 2, 4, 4, 3, 2, 2, 3, 1, 3, 1, 0, 4, 0, 1, 2, 3, 4, 5, 1, 3, 1, 2, 0, 0], "ga": [0, 1, 1, 1, 3, 1, 0, 1, 2, 0, 1, 2, 1, 3, 4, 0, 0, 0, 0, 1, 0, 4, 1, 2, 4, 3, 2, 0, 1, 0, 1, 0, 4, 0, 1, 0, 1, 1]}, "Aston Villa": {"gf": [2, 0, 2, 3, 3, 2, 0, 3, 1, 1, 0, 2, 0, 3, 1, 1, 2, 0, 2, 2, 1, 2, 1, 0, 1, 2, 2, 1, 1, 3, 2, 3, 4, 1, 1, 1, 2, 0], "ga": [1, 2, 1, 2, 1, 2, 0, 1, 1, 4, 2, 2, 3, 1, 0, 2, 1, 3, 2, 1, 0, 2, 1, 2, 1, 2, 1, 4, 0, 0, 1, 0, 1, 2, 0, 0, 0, 2]}, "Nottingham Forest": {"gf": [1, 1, 1, 1, 2, 0, 1, 1, 3, 3, 1, 0, 1, 0, 3, 2, 2, 1, 2, 3, 1, 3, 0, 7, 1, 3, 0, 1, 4, 1, 1, 0, 2, 0, 1, 2, 2, 0], "ga": [1, 0, 1, 0, 2, 1, 1, 0, 1, 0, 3, 3, 0, 3, 2, 1, 0, 0, 0, 0, 1, 2, 5, 0, 2, 4, 0, 0, 2, 0, 2, 1, 1, 2, 1, 2, 1, 1]}, "Brighton & Hove Albion": {"gf": [3, 2, 1, 0, 2, 2, 3, 1, 2, 1, 2, 2, 1, 1, 2, 1, 1, 0, 2, 1, 2, 3, 0, 0, 3, 4, 2, 2, 2, 0, 1, 2, 2, 3, 1, 2, 3, 4], "ga": [0, 1, 1, 0, 2, 4, 2, 0, 2, 2, 1, 1, 1, 3, 2, 3, 1, 0, 2, 1, 0, 1, 1, 7, 0, 0, 1, 1, 2, 3, 2, 2, 4, 2, 1, 0, 2, 1]}, "Bournemouth": {"gf": [1, 1, 3, 0, 0, 3, 0, 2, 1, 2, 2, 1, 4, 1, 2, 1, 3, 0, 2, 1, 2, 4, 5, 0, 3, 0, 1, 2, 1, 1, 2, 1, 0, 1, 2, 0, 1, 2], "ga": [1, 1, 2, 1, 3, 1, 1, 0, 1, 1, 3, 2, 2, 0, 1, 1, 0, 0, 2, 0, 2, 1, 0, 2, 1, 1, 2, 2, 2, 2, 2, 0, 0, 1, 1, 1, 3, 0]}, "Brentford": {"gf": [2, 0, 3, 1, 1, 1, 5, 1, 4, 1, 3, 0, 4, 1, 4, 1, 0, 0, 1, 5, 2, 0, 2, 0, 1, 4, 1, 0, 2, 1, 0, 1, 4, 2, 4, 1, 2, 1], "ga": [1, 2, 1, 2, 3, 1, 3, 2, 3, 2, 2, 0, 1, 3, 2, 2, 2, 0, 3, 0, 2, 2, 1, 2, 0, 0, 1, 1, 1, 2, 0, 1, 2, 0, 3, 0, 3, 1]}, "Fulham": {"gf": [0, 2, 1, 1, 3, 1, 2, 1, 1, 2, 2, 1, 1, 3, 1, 2, 0, 2, 2, 2, 2, 2, 0, 2, 2, 0, 2, 1, 2, 1, 3, 0, 1, 2, 0, 1, 3, 0], "ga": [1, 1, 1, 1, 1, 0, 3, 3, 1, 1, 0, 4, 1, 1, 1, 2, 0, 1, 2, 2, 3, 0, 1, 1, 1, 2, 1, 2, 0, 2, 2, 1, 2, 1, 1, 3, 2, 2]}, "Crystal Palace": {"gf": [1, 0, 1, 2, 0, 1, 0, 0, 1, 2, 0, 2, 1, 1, 2, 3, 1, 0, 2, 1, 2, 2, 1, 2, 1, 2, 4, 1, 1, 2, 2, 0, 0, 2, 1, 2, 4, 1], "ga": [2, 2, 1, 2, 0, 2, 1, 1, 0, 2, 2, 2, 1, 0, 2, 1, 5, 0, 1, 1, 0, 0, 2, 0, 2, 0, 1, 0, 1, 1, 5, 5, 0, 2, 1, 0, 2, 1]}, "Everton": {"gf": [0, 0, 2, 2, 1, 2, 0, 2, 1, 0, 0, 0, 0, 4, 0, 0, 1, 0, 0, 0, 3, 1, 4, 2, 2, 2, 1, 1, 1, 0, 1, 1, 0, 0, 2, 3, 2, 1], "ga": [3, 4, 3, 3, 1, 1, 0, 0, 1, 1, 0, 0, 4, 0, 0, 0, 1, 2, 1, 1, 2, 0, 0, 2, 1, 2, 1, 1, 1, 1, 1, 0, 2, 1, 2, 1, 0, 0]}, "West Ham United": {"gf": [1, 2, 1, 1, 0, 1, 4, 1, 2, 0, 0, 2, 2, 1, 2, 1, 1, 1, 0, 1, 3, 0, 1, 1, 0, 1, 2, 0, 1, 0, 2, 1, 1, 2, 1, 2, 1, 3], "ga": [2, 0, 3, 1, 3, 1, 1, 4, 1, 3, 0, 0, 5, 3, 1, 1, 1, 0, 5, 4, 2, 2, 1, 2, 1, 0, 0, 1, 1, 1, 2, 2, 1, 3, 1, 0, 2, 1]}, "Manchester United": {"gf": [1, 1, 0, 3, 0, 0, 0, 2, 1, 1, 3, 1, 4, 0, 2, 2, 0, 0, 0, 2, 3, 1, 1, 0, 0, 2, 3, 1, 3, 0, 0, 1, 0, 1, 3, 0, 0, 2], "ga": [0, 2, 3, 0, 0, 3, 0, 1, 2, 1, 0, 1, 0, 2, 3, 1, 3, 2, 2, 2, 1, 3, 0, 2, 1, 2, 2, 1, 0, 1, 0, 4, 1, 1, 4, 2, 1, 0]}, "Wolverhampton Wanderers": {"gf": [0, 2, 1, 1, 1, 1, 3, 1, 2, 2, 2, 4, 2, 0, 1, 1, 3, 2, 2, 0, 0, 1, 0, 2, 1, 1, 1, 1, 2, 1, 2, 4, 1, 3, 0, 0, 2, 1], "ga": [2, 6, 1, 2, 3, 2, 5, 2, 2, 2, 0, 1, 4, 4, 2, 2, 0, 0, 2, 3, 3, 3, 1, 0, 2, 0, 2, 1, 1, 0, 1, 2, 0, 0, 1, 2, 4, 1]}, "Tottenham Hotspur": {"gf": [1, 4, 1, 0, 3, 3, 2, 4, 0, 4, 1, 4, 1, 0, 3, 5, 3, 0, 2, 1, 1, 2, 1, 2, 1, 4, 0, 2, 0, 0, 3, 2, 1, 1, 1, 0, 0, 1], "ga": [1, 0, 2, 1, 1, 0, 3, 1, 1, 1, 2, 0, 1, 1, 4, 0, 6, 1, 2, 2, 2, 3, 2, 0, 0, 1, 1, 2, 2, 1, 1, 4, 2, 5, 1, 2, 2, 4]}, "Leicester City": {"gf": [1, 1, 1, 2, 1, 2, 1, 3, 1, 1, 0, 1, 1, 3, 2, 0, 0, 1, 0, 1, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 2, 2, 2, 0], "ga": [1, 2, 2, 2, 1, 4, 0, 2, 3, 1, 3, 2, 4, 1, 2, 4, 3, 3, 2, 2, 2, 2, 1, 4, 2, 4, 2, 1, 3, 2, 3, 2, 1, 3, 0, 2, 0, 2]}, "Ipswich Town": {"gf": [0, 1, 1, 0, 1, 2, 1, 0, 3, 1, 2, 1, 0, 0, 1, 2, 0, 0, 2, 2, 0, 0, 1, 1, 1, 1, 2, 0, 2, 2, 1, 2, 0, 0, 2, 0, 0, 1], "ga": [2, 4, 1, 0, 1, 2, 4, 2, 4, 1, 1, 1, 1, 1, 2, 1, 4, 1, 0, 2, 2, 6, 4, 2, 1, 4, 3, 1, 4, 1, 2, 2, 4, 3, 2, 1, 2, 3]}, "Southampton": {"gf": [0, 0, 1, 0, 1, 1, 1, 2, 0, 1, 0, 2, 1, 1, 0, 0, 0, 0, 1, 0, 1, 2, 1, 2, 1, 0, 0, 1, 1, 1, 1, 0, 1, 1, 0, 0, 0, 1], "ga": [1, 1, 3, 3, 1, 3, 3, 3, 1, 0, 2, 3, 1, 5, 1, 5, 0, 1, 2, 5, 3, 3, 3, 1, 3, 4, 4, 3, 2, 1, 3, 3, 1, 2, 2, 0, 2, 2]}}, "scatter": [{"Team": "Liverpool", "GF": 86, "GA": 41, "Pts": 84}, {"Team": "Arsenal", "GF": 69, "GA": 34, "Pts": 74}, {"Team": "Manchester City", "GF": 72, "GA": 44, "Pts": 71}, {"Team": "Chelsea", "GF": 64, "GA": 43, "Pts": 69}, {"Team": "Newcastle United", "GF": 68, "GA": 47, "Pts": 66}, {"Team": "Aston Villa", "GF": 58, "GA": 51, "Pts": 66}, {"Team": "Nottingham Forest", "GF": 58, "GA": 46, "Pts": 65}, {"Team": "Brighton & Hove Albion", "GF": 66, "GA": 59, "Pts": 61}, {"Team": "Bournemouth", "GF": 58, "GA": 46, "Pts": 56}, {"Team": "Brentford", "GF": 66, "GA": 57, "Pts": 56}, {"Team": "Fulham", "GF": 54, "GA": 54, "Pts": 54}, {"Team": "Crystal Palace", "GF": 51, "GA": 51, "Pts": 53}, {"Team": "Everton", "GF": 42, "GA": 44, "Pts": 48}, {"Team": "West Ham United", "GF": 46, "GA": 62, "Pts": 43}, {"Team": "Manchester United", "GF": 44, "GA": 54, "Pts": 42}, {"Team": "Wolverhampton Wanderers", "GF": 54, "GA": 69, "Pts": 42}, {"Team": "Tottenham Hotspur", "GF": 64, "GA": 65, "Pts": 38}, {"Team": "Leicester City", "GF": 33, "GA": 80, "Pts": 25}, {"Team": "Ipswich Town", "GF": 36, "GA": 82, "Pts": 22}, {"Team": "Southampton", "GF": 26, "GA": 86, "Pts": 12}], "radar": {"Liverpool": {"Attack": 100.0, "Defence": 86.5, "Home Form": 100.0, "Away Form": 100.0, "Clean Sheets": 100.0, "Win Rate": 100.0}, "Arsenal": {"Attack": 71.7, "Defence": 100.0, "Home Form": 82.5, "Away Form": 90.6, "Clean Sheets": 91.7, "Win Rate": 78.3}, "Manchester City": {"Attack": 76.7, "Defence": 80.8, "Home Form": 90.0, "Away Form": 71.9, "Clean Sheets": 91.7, "Win Rate": 82.6}, "Chelsea": {"Attack": 63.3, "Defence": 82.7, "Home Form": 87.5, "Away Form": 68.8, "Clean Sheets": 75.0, "Win Rate": 78.3}, "Newcastle United": {"Attack": 70.0, "Defence": 75.0, "Home Form": 80.0, "Away Form": 68.8, "Clean Sheets": 91.7, "Win Rate": 78.3}, "Aston Villa": {"Attack": 53.3, "Defence": 67.3, "Home Form": 85.0, "Away Form": 62.5, "Clean Sheets": 58.3, "Win Rate": 73.9}, "Nottingham Forest": {"Attack": 53.3, "Defence": 76.9, "Home Form": 65.0, "Away Form": 84.4, "Clean Sheets": 91.7, "Win Rate": 73.9}, "Brighton & Hove Albion": {"Attack": 66.7, "Defence": 51.9, "Home Form": 65.0, "Away Form": 71.9, "Clean Sheets": 50.0, "Win Rate": 60.9}, "Bournemouth": {"Attack": 53.3, "Defence": 76.9, "Home Form": 55.0, "Away Form": 68.8, "Clean Sheets": 58.3, "Win Rate": 56.5}, "Brentford": {"Attack": 66.7, "Defence": 55.8, "Home Form": 62.5, "Away Form": 59.4, "Clean Sheets": 50.0, "Win Rate": 60.9}, "Fulham": {"Attack": 46.7, "Defence": 61.5, "Home Form": 50.0, "Away Form": 68.8, "Clean Sheets": 25.0, "Win Rate": 56.5}, "Crystal Palace": {"Attack": 41.7, "Defence": 67.3, "Home Form": 47.5, "Away Form": 68.8, "Clean Sheets": 75.0, "Win Rate": 47.8}, "Everton": {"Attack": 26.7, "Defence": 80.8, "Home Form": 45.0, "Away Form": 56.2, "Clean Sheets": 83.3, "Win Rate": 39.1}, "West Ham United": {"Attack": 33.3, "Defence": 46.2, "Home Form": 35.0, "Away Form": 53.1, "Clean Sheets": 41.7, "Win Rate": 39.1}, "Manchester United": {"Attack": 30.0, "Defence": 61.5, "Home Form": 45.0, "Away Form": 37.5, "Clean Sheets": 66.7, "Win Rate": 39.1}, "Wolverhampton Wanderers": {"Attack": 46.7, "Defence": 32.7, "Home Form": 37.5, "Away Form": 46.9, "Clean Sheets": 50.0, "Win Rate": 43.5}, "Tottenham Hotspur": {"Attack": 63.3, "Defence": 40.4, "Home Form": 37.5, "Away Form": 34.4, "Clean Sheets": 33.3, "Win Rate": 39.1}, "Leicester City": {"Attack": 11.7, "Defence": 11.5, "Home Form": 22.5, "Away Form": 12.5, "Clean Sheets": 8.3, "Win Rate": 17.4}, "Ipswich Town": {"Attack": 16.7, "Defence": 7.7, "Home Form": 2.5, "Away Form": 28.1, "Clean Sheets": 0.0, "Win Rate": 8.7}, "Southampton": {"Attack": 0.0, "Defence": 0.0, "Home Form": 0.0, "Away Form": 0.0, "Clean Sheets": 8.3, "Win Rate": 0.0}}, "radarAvg": {"Attack": 49.6, "Defence": 58.2, "Home Form": 54.8, "Away Form": 57.7, "Clean Sheets": 57.5, "Win Rate": 53.7}, "radarRaw": {"Liverpool": {"Attack": 86, "Defence": 41, "Home Form": 46, "Away Form": 38, "Clean Sheets": 14, "Win Rate": 0.6578947368421053}, "Arsenal": {"Attack": 69, "Defence": 34, "Home Form": 39, "Away Form": 35, "Clean Sheets": 13, "Win Rate": 0.5263157894736842}, "Manchester City": {"Attack": 72, "Defence": 44, "Home Form": 42, "Away Form": 29, "Clean Sheets": 13, "Win Rate": 0.5526315789473685}, "Chelsea": {"Attack": 64, "Defence": 43, "Home Form": 41, "Away Form": 28, "Clean Sheets": 11, "Win Rate": 0.5263157894736842}, "Newcastle United": {"Attack": 68, "Defence": 47, "Home Form": 38, "Away Form": 28, "Clean Sheets": 13, "Win Rate": 0.5263157894736842}, "Aston Villa": {"Attack": 58, "Defence": 51, "Home Form": 40, "Away Form": 26, "Clean Sheets": 9, "Win Rate": 0.5}, "Nottingham Forest": {"Attack": 58, "Defence": 46, "Home Form": 32, "Away Form": 33, "Clean Sheets": 13, "Win Rate": 0.5}, "Brighton & Hove Albion": {"Attack": 66, "Defence": 59, "Home Form": 32, "Away Form": 29, "Clean Sheets": 8, "Win Rate": 0.42105263157894735}, "Bournemouth": {"Attack": 58, "Defence": 46, "Home Form": 28, "Away Form": 28, "Clean Sheets": 9, "Win Rate": 0.39473684210526316}, "Brentford": {"Attack": 66, "Defence": 57, "Home Form": 31, "Away Form": 25, "Clean Sheets": 8, "Win Rate": 0.42105263157894735}, "Fulham": {"Attack": 54, "Defence": 54, "Home Form": 26, "Away Form": 28, "Clean Sheets": 5, "Win Rate": 0.39473684210526316}, "Crystal Palace": {"Attack": 51, "Defence": 51, "Home Form": 25, "Away Form": 28, "Clean Sheets": 11, "Win Rate": 0.34210526315789475}, "Everton": {"Attack": 42, "Defence": 44, "Home Form": 24, "Away Form": 24, "Clean Sheets": 12, "Win Rate": 0.2894736842105263}, "West Ham United": {"Attack": 46, "Defence": 62, "Home Form": 20, "Away Form": 23, "Clean Sheets": 7, "Win Rate": 0.2894736842105263}, "Manchester United": {"Attack": 44, "Defence": 54, "Home Form": 24, "Away Form": 18, "Clean Sheets": 10, "Win Rate": 0.2894736842105263}, "Wolverhampton Wanderers": {"Attack": 54, "Defence": 69, "Home Form": 21, "Away Form": 21, "Clean Sheets": 8, "Win Rate": 0.3157894736842105}, "Tottenham Hotspur": {"Attack": 64, "Defence": 65, "Home Form": 21, "Away Form": 17, "Clean Sheets": 6, "Win Rate": 0.2894736842105263}, "Leicester City": {"Attack": 33, "Defence": 80, "Home Form": 15, "Away Form": 10, "Clean Sheets": 3, "Win Rate": 0.15789473684210525}, "Ipswich Town": {"Attack": 36, "Defence": 82, "Home Form": 7, "Away Form": 15, "Clean Sheets": 2, "Win Rate": 0.10526315789473684}, "Southampton": {"Attack": 26, "Defence": 86, "Home Form": 6, "Away Form": 6, "Clean Sheets": 3, "Win Rate": 0.05263157894736842}}, "kpi": {"matchweek": 38, "topScorer": "Liverpool", "topScorerGF": 86, "bestDefence": "Arsenal", "bestDefenceGA": 34, "totalGoals": 1115}}}};
+
+const $ = (s) => document.querySelector(s);
+const seasonSel = $("#seasonSel"), teamSel = $("#teamSel"), topnSel = $("#topnSel");
+let charts = {};
+let currentPage = "p1";
+
+Chart.defaults.color = "#9a9ab5";
+Chart.defaults.borderColor = "rgba(46,46,77,0.6)";
+Chart.defaults.font.family = '"Segoe UI", sans-serif';
+
+function colour(team, fallback) {
+  const c = DATA.colours[team];
+  return c ? c.primary : (fallback || "#963cff");
+}
+// A few clubs' primary is near-black/white — poor on a dark bg; use secondary.
+function chartColour(team) {
+  const c = DATA.colours[team];
+  if (!c) return "#963cff";
+  const dark = ["#000000", "#241F20", "#231F20", "#130C0E", "#132257"];
+  return dark.includes(c.primary.toUpperCase()) || dark.includes(c.primary) ? (c.secondary === "#FFFFFF" ? "#8888aa" : c.secondary) : c.primary;
+}
+
+function season() { return seasonSel.value; }
+function sd() { return DATA.data[season()]; }
+
+function init() {
+  DATA.seasons.forEach(s => {
+    const o = document.createElement("option");
+    o.value = s; o.textContent = s;
+    seasonSel.appendChild(o);
+  });
+  seasonSel.value = DATA.seasons[DATA.seasons.length - 1];
+
+  document.querySelectorAll("nav button").forEach(b => {
+    b.addEventListener("click", () => switchPage(b.dataset.page));
+  });
+  seasonSel.addEventListener("change", () => { fillTeams(); render(); });
+  teamSel.addEventListener("change", render);
+  topnSel.addEventListener("change", render);
+
+  fillTeams();
+
+  // deep-link support: ?page=p2&team=Arsenal&season=2023-24 (used for screenshots)
+  const q = new URLSearchParams(location.search);
+  if (q.get("season") && DATA.seasons.includes(q.get("season"))) { seasonSel.value = q.get("season"); fillTeams(); }
+  if (q.get("team") && [...teamSel.options].some(o => o.value === q.get("team"))) teamSel.value = q.get("team");
+  if (["p1","p2","p3"].includes(q.get("page"))) switchPage(q.get("page"));
+  else render();
+}
+
+function fillTeams() {
+  const prev = teamSel.value;
+  teamSel.innerHTML = "";
+  sd().standings.forEach(r => {
+    const o = document.createElement("option");
+    o.value = r.Team; o.textContent = r.Team;
+    teamSel.appendChild(o);
+  });
+  if ([...teamSel.options].some(o => o.value === prev)) teamSel.value = prev;
+}
+
+function switchPage(page) {
+  currentPage = page;
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b.dataset.page === page));
+  document.querySelectorAll(".page").forEach(p => p.classList.toggle("active", p.id === page));
+  teamSel.style.display = $("#teamLabel").style.display = page === "p2" ? "" : "none";
+  topnSel.style.display = $("#topnLabel").style.display = page === "p3" ? "" : "none";
+  render();
+}
+
+function destroy(id) { if (charts[id]) { charts[id].destroy(); delete charts[id]; } }
+
+function render() {
+  if (currentPage === "p1") renderP1();
+  if (currentPage === "p2") renderP2();
+  if (currentPage === "p3") renderP3();
+}
+
+/* ---------- PAGE 1 ---------- */
+function renderP1() {
+  const d = sd(), k = d.kpi;
+  $("#p1SeasonLabel").textContent = season();
+  $("#kpiRow").innerHTML = `
+    <div class="kpi"><div class="label">Champions</div><div class="value">${d.standings[0].Team}</div><div class="detail">${d.standings[0].Pts} points</div></div>
+    <div class="kpi"><div class="label">Top Scoring Team</div><div class="value">${k.topScorer}</div><div class="detail">${k.topScorerGF} goals</div></div>
+    <div class="kpi"><div class="label">Best Defence</div><div class="value">${k.bestDefence}</div><div class="detail">${k.bestDefenceGA} conceded</div></div>
+    <div class="kpi"><div class="label">Total Goals</div><div class="value">${k.totalGoals}</div><div class="detail">380 matches</div></div>`;
+
+  const tbody = $("#leagueTable tbody");
+  tbody.innerHTML = "";
+  d.standings.forEach(r => {
+    const zone = r.Pos <= 4 ? "zone-ucl" : (r.Pos <= 6 ? "zone-uel" : (r.Pos >= 18 ? "zone-rel" : "zone-mid"));
+    const tr = document.createElement("tr");
+    tr.className = zone;
+    tr.innerHTML = `
+      <td class="pos">${r.Pos}</td>
+      <td><span class="team-chip"><span class="swatch" style="background:${colour(r.Team)}"></span>${r.Team}</span></td>
+      <td>${r.MP}</td><td>${r.W}</td><td>${r.D}</td><td>${r.L}</td>
+      <td>${r.GF}</td><td>${r.GA}</td>
+      <td class="${r.GD >= 0 ? "gd-pos" : "gd-neg"}">${r.GD > 0 ? "+" : ""}${r.GD}</td>
+      <td class="pts">${r.Pts}</td>`;
+    tr.addEventListener("click", () => { teamSel.value = r.Team; switchPage("p2"); });
+    tbody.appendChild(tr);
+  });
+}
+
+/* ---------- PAGE 2 ---------- */
+function renderP2() {
+  const team = teamSel.value || sd().standings[0].Team;
+  const d = sd();
+  const row = d.standings.find(r => r.Team === team);
+
+  $("#teamKpis").innerHTML = `
+    <div class="kpi"><div class="label">Position</div><div class="value">#${row.Pos}</div><div class="detail">${season()}</div></div>
+    <div class="kpi"><div class="label">Points</div><div class="value">${row.Pts}</div><div class="detail">${row.W}W ${row.D}D ${row.L}L</div></div>
+    <div class="kpi"><div class="label">Goals</div><div class="value">${row.GF} / ${row.GA}</div><div class="detail">for / against</div></div>
+    <div class="kpi"><div class="label">Win Rate</div><div class="value">${(row.W / row.MP * 100).toFixed(1)}%</div><div class="detail">${row.MP} played</div></div>`;
+
+  // Cumulative points: this season vs prior season
+  const idx = DATA.seasons.indexOf(season());
+  const prior = idx > 0 ? DATA.seasons[idx - 1] : null;
+  const cur = d.cumulative[team];
+  const prevData = prior && DATA.data[prior].cumulative[team] ? DATA.data[prior].cumulative[team] : null;
+  const maxLen = Math.max(cur.length, prevData ? prevData.length : 0);
+
+  destroy("cum");
+  charts.cum = new Chart($("#cumChart"), {
+    type: "line",
+    data: {
+      labels: Array.from({length: maxLen}, (_, i) => i + 1),
+      datasets: [
+        { label: `${team} ${season()}`, data: cur, borderColor: chartColour(team), backgroundColor: chartColour(team), tension: 0.25, pointRadius: 0, borderWidth: 2.5 },
+        ...(prevData ? [{ label: `${team} ${prior}`, data: prevData, borderColor: "rgba(154,154,181,0.7)", borderDash: [6, 4], tension: 0.25, pointRadius: 0, borderWidth: 2 }] : [])
+      ]
+    },
+    options: {
+      maintainAspectRatio: false,
+      interaction: { mode: "index", intersect: false },
+      scales: {
+        x: { title: { display: true, text: "Match number" } },
+        y: { title: { display: true, text: "Cumulative points" }, beginAtZero: true }
+      },
+      plugins: { legend: { labels: { usePointStyle: true } } }
+    }
+  });
+
+  // Goals per matchweek
+  const g = d.goalsPerMW[team];
+  destroy("goals");
+  charts.goals = new Chart($("#goalsChart"), {
+    type: "bar",
+    data: {
+      labels: g.gf.map((_, i) => i + 1),
+      datasets: [
+        { label: "Goals For", data: g.gf, backgroundColor: "rgba(0,255,135,0.7)" },
+        { label: "Goals Against", data: g.ga.map(v => -v), backgroundColor: "rgba(233,0,82,0.7)" }
+      ]
+    },
+    options: {
+      maintainAspectRatio: false,
+      scales: {
+        x: { stacked: true, title: { display: true, text: "Match number" } },
+        y: { stacked: true, ticks: { callback: v => Math.abs(v) } }
+      },
+      plugins: {
+        tooltip: { callbacks: { label: c => `${c.dataset.label}: ${Math.abs(c.raw)}` } },
+        legend: { labels: { usePointStyle: true } }
+      }
+    }
+  });
+
+  // Home/Away
+  const ha = d.homeAway[team];
+  destroy("ha");
+  charts.ha = new Chart($("#haChart"), {
+    type: "bar",
+    data: {
+      labels: ["Wins", "Draws", "Losses"],
+      datasets: [
+        { label: "Home", data: ha.home, backgroundColor: chartColour(team) },
+        { label: "Away", data: ha.away, backgroundColor: "rgba(154,154,181,0.6)" }
+      ]
+    },
+    options: {
+      maintainAspectRatio: false,
+      scales: { y: { beginAtZero: true, ticks: { stepSize: 2 } } },
+      plugins: { legend: { labels: { usePointStyle: true } } }
+    }
+  });
+
+  // Form badges
+  $("#formBadges").innerHTML = (d.form[team] || "").split("").map(r => `<span class="badge ${r}">${r}</span>`).join("");
+
+  // Radar profile: team vs league average
+  const metrics = ["Attack", "Defence", "Home Form", "Away Form", "Clean Sheets", "Win Rate"];
+  const raw = d.radarRaw[team];
+  const rawLabel = {
+    "Attack": v => `${v} goals scored`,
+    "Defence": v => `${v} goals conceded`,
+    "Home Form": v => `${v} home points`,
+    "Away Form": v => `${v} away points`,
+    "Clean Sheets": v => `${v} clean sheets`,
+    "Win Rate": v => `${(v * 100).toFixed(1)}% wins`,
+  };
+  destroy("radar");
+  charts.radar = new Chart($("#radarChart"), {
+    type: "radar",
+    data: {
+      labels: metrics,
+      datasets: [
+        {
+          label: team,
+          data: metrics.map(m => d.radar[team][m]),
+          borderColor: chartColour(team),
+          backgroundColor: chartColour(team) + "33",
+          pointBackgroundColor: chartColour(team),
+          borderWidth: 2.5,
+          pointRadius: 3
+        },
+        {
+          label: "League average",
+          data: metrics.map(m => d.radarAvg[m]),
+          borderColor: "rgba(154,154,181,0.7)",
+          backgroundColor: "rgba(154,154,181,0.08)",
+          pointBackgroundColor: "rgba(154,154,181,0.7)",
+          borderDash: [5, 4],
+          borderWidth: 1.5,
+          pointRadius: 2
+        }
+      ]
+    },
+    options: {
+      maintainAspectRatio: false,
+      scales: {
+        r: {
+          min: 0, max: 100,
+          ticks: { display: false, stepSize: 25 },
+          grid: { color: "rgba(46,46,77,0.8)" },
+          angleLines: { color: "rgba(46,46,77,0.8)" },
+          pointLabels: { color: "#9a9ab5", font: { size: 11 } }
+        }
+      },
+      plugins: {
+        legend: { labels: { usePointStyle: true } },
+        tooltip: { callbacks: { label: c => {
+          if (c.datasetIndex === 0) {
+            const m = metrics[c.dataIndex];
+            return `${team}: ${c.raw} / 100 (${rawLabel[m](raw[m])})`;
+          }
+          return `League average: ${c.raw} / 100`;
+        } } }
+      }
+    }
+  });
+}
+
+/* ---------- PAGE 3 ---------- */
+function renderP3() {
+  const d = sd();
+  const n = parseInt(topnSel.value, 10);
+  $("#topnNote").textContent = n === 20 ? "all 20 teams" : `top ${n} by final points`;
+
+  destroy("scatter");
+  charts.scatter = new Chart($("#scatterChart"), {
+    type: "bubble",
+    data: {
+      datasets: d.scatter.map(r => ({
+        label: r.Team,
+        data: [{ x: r.GF, y: r.GA, r: 4 + r.Pts / 6 }],
+        backgroundColor: chartColour(r.Team) + "CC",
+        borderColor: chartColour(r.Team)
+      }))
+    },
+    options: {
+      maintainAspectRatio: false,
+      scales: {
+        x: { title: { display: true, text: "Goals For" } },
+        y: { title: { display: true, text: "Goals Against" }, reverse: false }
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: c => {
+          const t = d.scatter.find(r => r.Team === c.dataset.label);
+          return `${t.Team}: ${t.GF} scored, ${t.GA} conceded, ${t.Pts} pts`;
+        } } }
+      }
+    }
+  });
+
+  const top = d.standings.slice(0, n).map(r => r.Team);
+  destroy("race");
+  charts.race = new Chart($("#raceChart"), {
+    type: "line",
+    data: {
+      labels: Array.from({length: 38}, (_, i) => i + 1),
+      datasets: top.map(team => ({
+        label: team,
+        data: d.cumulative[team],
+        borderColor: chartColour(team),
+        tension: 0.25, pointRadius: 0, borderWidth: 2
+      }))
+    },
+    options: {
+      maintainAspectRatio: false,
+      interaction: { mode: "nearest", intersect: false },
+      scales: {
+        x: { title: { display: true, text: "Match number" } },
+        y: { title: { display: true, text: "Cumulative points" }, beginAtZero: true }
+      },
+      plugins: { legend: { position: "bottom", labels: { usePointStyle: true, boxWidth: 8 } } }
+    }
+  });
+}
+
+init();
+</script>
+</body>
+</html>
