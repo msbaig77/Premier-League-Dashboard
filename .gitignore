@@ -12,4 +12,4 @@ Thumbs.db
 .DS_Store
 
 # Local dev tooling
-.claude/
+.dev-tools/
