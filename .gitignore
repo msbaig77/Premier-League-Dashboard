@@ -11,5 +11,5 @@ __pycache__/
 Thumbs.db
 .DS_Store
 
-# Editor/session
-.claude/launch.json
+# Local dev tooling
+.claude/
