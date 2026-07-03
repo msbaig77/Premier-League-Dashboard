@@ -47,7 +47,17 @@ for season in out["seasons"]:
     agg = agg.sort_values(["Pts", "GD", "GF"], ascending=False).reset_index(drop=True)
     agg["Pos"] = agg.index + 1
 
-    standings = agg[["Pos", "Team", "MP", "W", "D", "L", "GF", "GA", "GD", "Pts"]].to_dict("records")
+    # Zone assignment: 1-4 UCL, 5 UEL, 6 UECL, 18-20 REL, rest mid
+    def zone(pos):
+        if pos <= 4: return "UCL"
+        if pos == 5: return "UEL"
+        if pos == 6: return "UECL"
+        if pos >= 18: return "REL"
+        return "MID"
+
+    agg["WinPct"] = (agg["W"] / agg["MP"] * 100).round(1)
+    agg["Zone"] = agg["Pos"].apply(zone)
+    standings = agg[["Pos", "Team", "MP", "W", "D", "L", "GF", "GA", "GD", "Pts", "WinPct", "Zone"]].to_dict("records")
 
     # --- Cumulative points per team per matchweek ---
     cum = {}
@@ -58,11 +68,13 @@ for season in out["seasons"]:
         pts = t["Points"].cumsum().tolist()
         cum[team] = pts
 
-    # --- Form (last 5, most recent first) ---
+    # --- Form: last 5 (table display) + all-time (deep dive), most recent first ---
     form = {}
+    formAll = {}
     for team in agg["Team"]:
-        t = s[s["Team"] == team].sort_values("MatchDate", ascending=False).head(5)
-        form[team] = "".join(t["Result"].tolist())
+        t = s[s["Team"] == team].sort_values("MatchDate", ascending=False)
+        form[team] = "".join(t["Result"].head(5).tolist())
+        formAll[team] = "".join(t["Result"].tolist())
 
     # --- Home/Away W-D-L split ---
     ha = {}
@@ -112,6 +124,7 @@ for season in out["seasons"]:
         "standings": standings,
         "cumulative": cum,
         "form": form,
+        "formAll": formAll,
         "homeAway": ha,
         "goalsPerMW": gpm,
         "scatter": scatter,
